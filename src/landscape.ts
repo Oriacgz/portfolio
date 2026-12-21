@@ -9,16 +9,26 @@ const clamp = (v:number) => min(1,max(0,v))
 
 // Packed RGB keeps the animation loop free of per-cell color objects.
 function mix(a:number,b:number,t:number) {
-  const f = clamp(t)
+  if(t<=0) return a
+  if(t>=1) return b
+  const f=t
   const r = (a>>16)*(1-f)+(b>>16)*f
   const g = ((a>>8)&255)*(1-f)+((b>>8)&255)*f
   const blue = (a&255)*(1-f)+(b&255)*f
   return (r<<16)|(g<<8)|floor(blue)
 }
 
+// Precompute the exact channel blends for both layers of a glyph.
+function channel(target:number,weight:number,shift:number){
+  return Int32Array.from({length:256},(_,i)=>
+    (floor(i*(1-weight)+target*weight)<<shift) | (shift===16?0xff000000:0))
+}
+const paperR=channel(7,.16,0),paperG=channel(19,.16,8),paperB=channel(38,.16,16)
+const inkR=channel(255,.14,0),inkG=channel(255,.14,8),inkB=channel(255,.14,16)
+
 function glyphMasks() {
   const chars = '.:~+=*#%@/\\^|,-'
-  const page = document.createElement('canvas')
+  const page=typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas')
   page.width = chars.length*4
   page.height = 6
   const pen = page.getContext('2d')!
@@ -34,21 +44,44 @@ function glyphMasks() {
   })
 }
 
-export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
-  season:Season, paused:boolean, tint:number, hour:number, openAbout:()=>void
-},cat:{awake:number,purr:number,meal:number},zone:HTMLDivElement) {
+export type SceneState={season:Season,paused:boolean,tint:number,hour:number}
+export type CatState={awake:number,purr:number,meal:number}
+export type Input={kind:'move'|'tap'|'leave'|'pine'|'lake',u:number,v:number}
+export type Notice={kind:'peak'}|{kind:'cursor',title:string}|{
+  kind:'cat',hidden:boolean,left:number,top:number,width:number,height:number
+}
+
+export function createLandscape(canvas:HTMLCanvasElement|OffscreenCanvas,
+  width:number,height:number,controls:()=>SceneState,notify:(message:Notice)=>void) {
   const ctx = canvas.getContext('2d',{alpha:false})!
-  const aspect = canvas.clientWidth/canvas.clientHeight
+  const aspect = width/height
   const portrait=clamp((.95-aspect)/.5)
-  const cols = min(floor(Math.sqrt(155000*aspect*1.35)),max(150+floor(34*portrait),Math.round(canvas.clientWidth*(.37+.08*portrait))))
+  const cols = min(floor(Math.sqrt(155000*aspect*1.35)),max(150+floor(34*portrait),Math.round(width*(.37+.08*portrait))))
   const rows = Math.round(cols/aspect/1.35)
   const shore = floor(rows*.735)
   const stride = canvas.width = cols*4
   canvas.height = rows*6
-  const frame = ctx.createImageData(stride,rows*6)
+  const lift=floor(rows*(.55-.12*portrait))
+  // Store world rows rather than screen rows. Panning changes only the
+  // source rectangle; it does not invalidate every visible glyph.
+  const frame = ctx.createImageData(stride,(rows+lift)*6)
   const pixels = new Uint32Array(frame.data.buffer)
   const masks = glyphMasks().map(bits=>bits.map(bit=>floor(bit/4)*stride+bit%4))
   const count = cols*rows
+  // Retain the raster between frames. The visible area is still presented
+  // each frame, so the independently animated animals never leave trails.
+  const painted=new Uint32Array((rows+lift)*cols).fill(0xffffffff)
+  // Direct-mapped cache of repeated terrain colors. Verify the full key
+  // on every hit; collisions only cost a recalculation.
+  const sourceColors=new Int32Array(16384)
+  const litColors=new Uint32Array(sourceColors.length)
+  const stoneColors=new Uint32Array(count)
+  const waterSin=Float64Array.from({length:cols},(_,x)=>sin(x*.072))
+  const waterCos=Float64Array.from({length:cols},(_,x)=>Math.cos(x*.072))
+  const shadow=new Float64Array(cols)
+  const forestColors=new Uint32Array(count)
+  const frontColors=new Uint32Array(count)
+  let previousSeason:Season|undefined
   const terrain = new Uint32Array(count)
   const forest = new Uint32Array(count)
   const foreground = new Uint32Array(count)
@@ -166,7 +199,11 @@ export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
 
 
   // One wrapping cloud field spans the sky and the gaps between ridges.
-  const lift=floor(rows*(.55-.12*portrait))
+  // Adjacent diagonals reuse fog phases. Test the exact angle before
+  // reusing its wave to preserve rounding at channel boundaries.
+  const phaseKeys=new Float64Array(2*cols+5*(lift+rows)).fill(NaN)
+  const waves=new Float64Array(phaseKeys.length)
+  const horizontal=new Float64Array(cols)
   const sky=new Uint32Array((lift+shore+1)*cols)
   const stars=new Float32Array(sky.length)
   for(let y=0;y<=lift+shore;y++){
@@ -221,11 +258,8 @@ export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
     if(base===lastBase && height===lastHeight) return
     lastBase=base
     lastHeight=height
-    zone.hidden=base>=rows+height-2
-    zone.style.left=left/cols*100+'%'
-    zone.style.top=(base-height)/rows*100+'%'
-    zone.style.width=28/cols*100+'%'
-    zone.style.height=(height+1)/rows*100+'%'
+    notify({kind:'cat',hidden:base>=rows+height-2,left:left/cols,top:(base-height)/rows,
+      width:28/cols,height:(height+1)/rows})
   }
   const overlay=new Uint32Array(count),marks=new Uint8Array(count)
   function particle(x:number,y:number,color:number,glyph:number){
@@ -237,51 +271,30 @@ export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
   const weather=Array.from({length:floor(count/140)},()=>({x:random(),y:random(),speed:.4+random()*.6}))
   const powder=Array.from({length:95},()=>({dx:random()-.5,dy:random()}))
   let offset=0,clock=0,start=-20,tapX=0,tapY=0,burst=-10,branchX=0,branchY=0
-  let cursorX=0,parallax=0,hover=-1,press:PointerEvent|null=null
-  function hit(e:PointerEvent){
-    const x=floor(e.offsetX/canvas.clientWidth*cols)
-    const y=floor(e.offsetY/canvas.clientHeight*rows)+offset-lift
+  let cursorX=0,parallax=0,hover=-1
+  function input({kind,u,v}:Input){
+    if(kind==='leave'){hover=-1;cursorX=0;return}
+    const x=kind==='pine'?cols*.12:kind==='lake'?cols*.53:floor(u*cols)
+    const y=kind==='pine'?rows*.55:kind==='lake'?rows*.83:floor(v*rows)+offset-lift
     const i=y*cols+x
-    const kind=foreground[i]||forest[i]?'pine':y>shore?'lake':terrain[i]?'peak':'sky'
-    return {kind,x,y} as const
-  }
-  function activate(kind:string,x:number,y:number){
-    if(kind==='peak') controls().openAbout()
+    const area=kind==='pine'||kind==='lake'?kind:foreground[i]||forest[i]?'pine':y>shore?'lake':terrain[i]?'peak':'sky'
+    if(kind==='move'){
+      cursorX=u-.5
+      hover=area==='sky'?-1:i
+      notify({kind:'cursor',title:{lake:'Make ripples',pine:'Shake branches',peak:'Open About',sky:''}[area]})
+      return
+    }
+    if(area==='peak') notify({kind:'peak'})
     if(controls().paused) return
-    if(kind==='lake'){tapX=x;tapY=y;start=clock}
-    if(kind==='pine'){branchX=x;branchY=y;burst=clock}
-  }
-  canvas.onpointermove=e=>{
-    if(e.pointerType!=='mouse') return
-    cursorX=e.offsetX/canvas.clientWidth-.5
-    const {kind,x,y}=hit(e)
-    hover=kind==='sky'?-1:y*cols+x
-    canvas.style.cursor=kind==='sky'?'default':'pointer'
-    canvas.title={lake:'Make ripples',pine:'Shake branches',peak:'Open About',sky:''}[kind]
-  }
-  canvas.onpointerleave=()=>{hover=-1;cursorX=0}
-  canvas.onpointerdown=e=>{press=e.button===0?e:null}
-  canvas.onpointercancel=()=>{press=null}
-  canvas.onpointerup=e=>{
-    const down=press
-    press=null
-    if(!down||down.pointerId!==e.pointerId||Math.hypot(e.pageX-down.pageX,e.pageY-down.pageY)>7) return
-    const {kind,x,y}=hit(e)
-    activate(kind,x,y)
-  }
-  canvas.onkeydown=e=>{
-    if(e.altKey||e.ctrlKey||e.metaKey) return
-    if(e.key==='Enter') controls().openAbout()
-    if(e.key.toLowerCase()==='s') activate('pine',cols*.12,rows*.55)
-    if(e.key.toLowerCase()==='r') activate('lake',cols*.53,rows*.83)
+    if(area==='lake'){tapX=x;tapY=y;start=clock}
+    if(area==='pine'){branchX=x;branchY=y;burst=clock}
   }
   const visibleSky=new Uint8Array(count)
   const weights=Float32Array.from({length:cols},(_,x)=>1+.48*sin(x*.07))
   const spectrum=[0xff827b,0xffbd71,0xffeb8c,0x7fe8aa,0x82cbff,0xb999ed]
   let song=controls().tint,previous=song,accent=song,changed=-10
   let setting=controls().hour, fromHour=0, shownHour=0, switched=-2
-  const music=document.querySelector('audio')
-  return function draw(time:number,progress:number){
+  function draw(time:number,progress:number,cat:CatState,now:number,musicTime:number){
     const {season,hour,tint,paused}=controls()
     const today=new Date()
     const targetHour=hour<0?hourAt(today):hour
@@ -295,6 +308,7 @@ export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
     const delta=(targetHour-fromHour+36)%24-12
     shownHour=phase===1?targetHour:(fromHour+delta*phase*phase*(3-2*phase)+24)%24
     const light=lighting(shownHour,mix)
+    const startTile=place===season.place ? cursor : 0
     updatePlace(season.place,time,paused)
     if(song!==tint){previous=accent;song=tint;changed=time}
     const t=paused?1:clamp((time-changed)/2)
@@ -304,7 +318,7 @@ export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
     const chapter=progress*8
     const near=(stop:number)=>clamp(1-abs(chapter-stop))
     const book=near(4),flow=near(5),aura=near(6),grove=near(7)
-    const pulse=music && !music.paused && !paused ? .5+.5*sin(music.currentTime*2) : 0
+    const pulse=musicTime>=0 && !paused ? .5+.5*sin(musicTime*2) : 0
     offset=Math.round(lift*camera(progress).descent)
     const liftY=lift-offset
     const rain=season.rain*(1-season.showers*clamp(.55+.65*sin(time*.28)))
@@ -321,36 +335,80 @@ export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
     const drift=(time*.005%1)*cols,shift=floor(drift)
     function cloudSample(row:number,x:number){
       const col=(x+cols-shift)%cols,i=row*cols+col
-      return mix(sky[i],sky[col===0?i+cols-1:i-1],drift-shift)
+      const a=sky[i],b=sky[col===0?i+cols-1:i-1]
+      return mix(a,b,drift-shift)
     }
     function plant(color:number,i:number){
       const leaf=mix(0x102d30,season.foliage,(color>>16)/255*1.2+.06)
       return mix(mix(leaf,0x60493f,season.bare*.7),color,(season.cover-noiseMap[i&65535])*7+season.cover)
     }
     parallax+=(cursorX-parallax)*.18
-    const shadow=Array.from({length:cols},(_,x)=>.09+.085*sin(x/cols*14-time*.41))
-    for(let y=0;y<rows-liftY;y++){
-      const sway=wind*max(0,.84-y/rows)**2*cols*.008
-      const wave=sin(y*1.6+time*1.8)
-      for(let x=0;x<cols;x++){
-        const i=y*cols+x
-        const moving=y*cols+min(cols-1,max(0,x+Math.round(sway*weights[x]+parallax*cols*.012)))
-        if(y<=shore){
+    function refreshTile(i:number){
+      stoneColors[i]=mix(terrain[i],season.foliage,(1-season.cover)*.23)
+      forestColors[i]=forest[i]?plant(forest[i],i):0
+      frontColors[i]=foreground[i]?plant(foreground[i],i):0
+    }
+    if(previousSeason!==season){
+      for(let i=0;i<count;i++) refreshTile(i)
+      previousSeason=season
+    }else{
+      for(let n=startTile;n<cursor;n++) refreshTile(order[n])
+    }
+    // Keep the terrain and water loops separate. Water needs the complete
+    // field above the shoreline as its reflection source.
+    function drawTerrain(){
+      for(let x=0;x<cols;x++) shadow[x]=.09+.085*sin(x/cols*14-time*.41)
+      const end=min(shore+1,rows-liftY)
+      for(let y=0;y<end;y++){
+        const sway=wind*max(0,.84-y/rows)**2*cols*.008
+        for(let x=0;x<cols;x++){
+          const i=y*cols+x
+          const moving=y*cols+min(cols-1,max(0,x+Math.round(sway*weights[x]+parallax*cols*.012)))
           const rock=terrain[i]
-          visibleSky[i]=rock||forest[moving]||foreground[moving]?0:1
-          if(forest[moving]) field[i]=plant(forest[moving],moving)
+          visibleSky[i]=0
+          if(foreground[moving]) field[i]=frontColors[moving]
+          else if(forest[moving]) field[i]=forestColors[moving]
           else if(rock){
             const incidence=slopes[i]*direction/100
-            const shaded=mix(mix(rock,season.foliage,(1-season.cover)*.23),0x243c66,shadow[x]-incidence)
+            const shade=shadow[x]-incidence
+            const shaded=shade<=0?stoneColors[i]:mix(stoneColors[i],0x243c66,shade)
             field[i]=incidence>0?mix(shaded,reflectedLight,incidence):shaded
             if(place===6 && target.terrain[i]===rock && abs(x/cols-.5)<.063+.012*y/rows){
               const foam=clamp((y/rows-.65)*10)
               field[i]=mix(0x568da8,0xe0f5ff,noise(x*.34,y*.055-time*2)*.75+foam*.4)
               symbols[i]=foam>.56?5:12
             }
-          }else field[i]=cloudSample(lift+y,x)
-        }else{
-          const ripple=wave+sin(x*.072+y*.71+time*.88)
+          }else{
+            visibleSky[i]=1
+            field[i]=cloudSample(lift+y,x)
+          }
+        }
+      }
+    }
+    function drawWater(){
+      for(let y=shore+1;y<rows-liftY;y++){
+        const sway=wind*max(0,.84-y/rows)**2*cols*.008
+        const wave=sin(y*1.6+time*1.8)
+        const phase=y*.71+time*.88
+        const a=sin(phase),b=Math.cos(phase)
+        for(let x=0;x<cols;x++){
+          const i=y*cols+x
+          const moving=y*cols+min(cols-1,max(0,x+Math.round(sway*weights[x]+parallax*cols*.012)))
+          const ripple=wave+(waterSin[x]*b+waterCos[x]*a)
+          symbols[i]=ripple>0?2:4
+          if(foreground[moving]){
+            if(banks[x] && y>=banks[x]){
+              const ground=mix(season.ground,0x162f33,noiseMap[i&65535]*.24+rain*.42+(y-banks[x])/rows*4)
+              field[i]=mix(ground,foreground[moving],(season.cover-noiseMap[i&65535])*4+season.cover)
+            }else field[i]=frontColors[moving]
+            continue
+          }
+          const edge=abs(x/cols-.5)*1.28+(y-shore)/rows
+          const ice=(season.ice+edge+noiseMap[i&65535]*.045-1)*12
+          if(ice>=1){
+            field[i]=0xa5c7de
+            continue
+          }
           const reflected=max(0,min(cols-1,x+floor(ripple*4)))
           const source=field[(2*shore-y)*cols+reflected]
           const shine=noise(x*.039,y*1.14+time*.63)
@@ -358,21 +416,15 @@ export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
           if(shine>.66) water=mix(water,0xe2f6ff,(shine-.66)*2.3)
           if(time-start<2 && abs(Math.hypot(x-tapX,3*(y-tapY))-(time-start)*cols*.14)<2) water=0xe3f8ff
           if(noiseMap[i&65535]<rain*.046 && sin(time*9+i)>.38) water=0xb9d9e9
-          const edge=abs(x/cols-.5)*1.28+(y-shore)/rows
-          field[i]=mix(water,0xa5c7de,(season.ice+edge+noiseMap[i&65535]*.045-1)*12)
-          symbols[i]=ripple>0?2:4
-        }
-        if(foreground[moving]){
-          if(banks[x] && y>=banks[x]){
-            const ground=mix(season.ground,0x162f33,noiseMap[i&65535]*.24+rain*.42+(y-banks[x])/rows*4)
-            field[i]=mix(ground,foreground[moving],(season.cover-noiseMap[i&65535])*4+season.cover)
-          }else field[i]=plant(foreground[moving],moving)
+          field[i]=ice<=0?water:mix(water,0xa5c7de,ice)
         }
       }
     }
+    drawTerrain()
+    drawWater()
 
     overlay.fill(0)
-    const now=performance.now(),baseY=groundY+liftY
+    const baseY=groundY+liftY
     positionCat(baseY,now>=cat.awake)
     if(now>=cat.awake && now>=cat.purr && baseY<rows+54){
       for(let i=0;i<4;i++){
@@ -470,66 +522,100 @@ export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
     if(age<2) for(const mote of powder) if(age<1+mote.dy)
       particle(branchX+mote.dx*cols*(.03+age*.07),branchY+liftY+rows*(age*age*.095-mote.dy*.038),debris,5)
 
-    for(let y=0;y<rows;y++){
-      const world=y+offset,depth=clamp(world/(lift+rows*.16)),blend=depth*depth*(3-2*depth)
-      const cloudShade=season.clouds*(.57+.21*sin(world*.04+time*.13))
-      const distance=abs(world-lift-shore)/rows
-      const fog=(season.fog+.18*near(3)+.22*aura)*clamp(1-distance*2.4)
-      const reflection=.35+.14*pulse+.3*sin(world*4+time*2)
-      const shimmer=sin(world*11+time*1.4)*.018
-      const horizonGlow=clamp(1-abs(world-lift)/(.31*rows))**2
-      const horizonTint=mix(mix(light.horizon,season.sky,.2),accent,.32)
-      const wash=(book+flow+aura+grove)*(.07+.12*clamp(1-distance*1.9))
-      const tone=mix(mix(0xffb65c,0x71c7ff,flow),mix(0x211940,0x88ddb4,grove),clamp(aura+grove))
-      for(let x=0;x<cols;x++){
-        const id=(world-lift)*cols+x
-        const isSky=world<lift||visibleSky[id]===1
-        let color=world<lift?cloudSample(world,x):field[id]
-        let symbol=isSky?floor(3+noiseMap[((world*cols+x)*7)&65535]*6):symbols[id]
-        const dx=(x/cols-light.x)*aspect,dy=(world-lift*light.y)/rows
-        const shade=isSky?blend:1
-        color=mix(color,accent,.12*((color>>8&255)/255))
-        color=mix(color,0xffb076,warm*shade*((color>>16)/255))
-        color=mix(color,0x071437,light.dark*shade)
-        if(!isSky){
-          if(distance<.11) color=mix(color,fogTint,light.mist*(1-distance/.11))
-          if(world>lift+shore&&!foreground[id]){
-            const glimmer=max(0,1-abs(dx+shimmer)*9)**2*reflection
-            color=mix(color,reflectedLight,glimmer*beam*(1-season.ice*.75))
-          }
-        }else{
-          color=mix(color,skyTint,.76*(1-blend))
-          if(horizonGlow) color=mix(color,horizonTint,horizonGlow*(.13+warm*.68))
-          if(cloudShade) color=mix(color,cloudTint,cloudShade)
-          const star=stars[world*cols+x]
-          if(star) color=mix(color,0xf4f1ff,star*light.stars*clear*(.8+.4*sin(time*1.7+x)))
-          const radius=dx*dx+dy*dy
-          if(radius<.013&&beam>0){
-            color=mix(color,light.sun?0xffedbd:0xc1defd,.45*beam*(1-radius/.013)**2)
-            if(radius<.0011&&(light.sun||(dx-.014)**2+(dy+.009)**2>.00088)){
-              color=mix(color,light.sun?0xfff3d9:0xeaf4ff,beam)
-              symbol=8
+    function composite(){
+      const fogAmount=season.fog+.18*near(3)+.22*aura
+      for(let x=0;x<cols;x++) horizontal[x]=(x/cols-light.x)*aspect
+      sourceColors.fill(-1)
+      for(let y=0;y<rows;y++){
+        const world=y+offset,depth=clamp(world/(lift+rows*.16)),blend=depth*depth*(3-2*depth)
+        const cloudShade=season.clouds*(.57+.21*sin(world*.04+time*.13))
+        const distance=abs(world-lift-shore)/rows
+        const fog=fogAmount*clamp(1-distance*2.4)
+        const reflection=.35+.14*pulse+.3*sin(world*4+time*2)
+        const shimmer=sin(world*11+time*1.4)*.018
+        const horizonGlow=clamp(1-abs(world-lift)/(.31*rows))**2
+        const horizonTint=mix(mix(light.horizon,season.sky,.2),accent,.32)
+        const wash=(book+flow+aura+grove)*(.07+.12*clamp(1-distance*1.9))
+        const tone=mix(mix(0xffb65c,0x71c7ff,flow),mix(0x211940,0x88ddb4,grove),clamp(aura+grove))
+        // Cloud and mountain colors often repeat across a scanline. Only
+        // reuse the row lighting before applying position-dependent effects.
+        let lastSky=-1,litSky=0
+        const dy=(world-lift*light.y)/rows
+        for(let x=0;x<cols;x++){
+          const id=(world-lift)*cols+x
+          const isSky=world<lift||visibleSky[id]===1
+          let color=world<lift?cloudSample(world,x):field[id]
+          let symbol=isSky?floor(3+noiseMap[((world*cols+x)*7)&65535]*6):symbols[id]
+          const dx=horizontal[x]
+          if(!isSky){
+            const slot=(color^(color>>>11))&16383
+            if(sourceColors[slot]!==color){
+              sourceColors[slot]=color
+              color=mix(color,accent,.12*((color>>8&255)/255))
+              if(warm) color=mix(color,0xffb076,warm*((color>>16)/255))
+              litColors[slot]=mix(color,0x071437,light.dark)
+            }
+            color=litColors[slot]
+            if(distance<.11&&light.mist) color=mix(color,fogTint,light.mist*(1-distance/.11))
+            if(world>lift+shore&&!foreground[id]){
+              const glimmer=max(0,1-abs(dx+shimmer)*9)**2*reflection
+              if(glimmer>0) color=mix(color,reflectedLight,glimmer*beam*(1-season.ice*.75))
+            }
+          }else{
+            if(color!==lastSky){
+              lastSky=color
+              color=mix(color,accent,.12*((color>>8&255)/255))
+              color=mix(color,0xffb076,warm*blend*((color>>16)/255))
+              color=mix(color,0x071437,light.dark*blend)
+              color=mix(color,skyTint,.76*(1-blend))
+              if(horizonGlow) color=mix(color,horizonTint,horizonGlow*(.13+warm*.68))
+              if(cloudShade) color=mix(color,cloudTint,cloudShade)
+              litSky=color
+            }else color=litSky
+            const star=stars[world*cols+x]
+            if(star) color=mix(color,0xf4f1ff,star*light.stars*clear*(.8+.4*sin(time*1.7+x)))
+            const radius=dx*dx+dy*dy
+            if(radius<.013&&beam>0){
+              color=mix(color,light.sun?0xffedbd:0xc1defd,.45*beam*(1-radius/.013)**2)
+              if(radius<.0011&&(light.sun||(dx-.014)**2+(dy+.009)**2>.00088)){
+                color=mix(color,light.sun?0xfff3d9:0xeaf4ff,beam)
+                symbol=8
+              }
             }
           }
+          if(wash) color=mix(color,tone,wash)
+          if(hover>=0&&abs(x-hover%cols)<4&&abs(world-lift-floor(hover/cols))<3) color=mix(color,0xf0faff,.17)
+          if(fog>0){
+            const phase=2*x+5*world
+            const angle=x*.02+time*.35+world*.05
+            if(phaseKeys[phase]!==angle){
+              phaseKeys[phase]=angle
+              waves[phase]=.72+.16*sin(angle)
+            }
+            color=mix(color,fogTint,fog*waves[phase])
+          }
+          const mark=y*cols+x
+          if(overlay[mark]){color=overlay[mark];symbol=marks[mark]}
+          const cell=(symbol<<24)|color
+          const tile=world*cols+x
+          if(painted[tile]===cell) continue
+          painted[tile]=cell
+          const r=color>>16,g=(color>>8)&255,b=color&255
+          const base=world*6*stride+x*4
+          const paper=paperR[r]|paperG[g]|paperB[b]
+          const ink=inkR[r]|inkG[g]|inkB[b]
+          for(let j=base;j<base+6*stride;j+=stride) {
+            pixels[j]=pixels[j+1]=pixels[j+2]=pixels[j+3]=paper
+          }
+          const offsets=masks[color===0xffffff?5:symbol]
+          for(let k=0;k<offsets.length;k++) pixels[base+offsets[k]]=ink
         }
-        if(wash) color=mix(color,tone,wash)
-        if(hover>=0&&abs(x-hover%cols)<4&&abs(world-lift-floor(hover/cols))<3) color=mix(color,0xf0faff,.17)
-        if(fog>0) color=mix(color,fogTint,fog*(.72+.16*sin(x*.02+time*.35+world*.05)))
-        const mark=y*cols+x
-        if(overlay[mark]){color=overlay[mark];symbol=marks[mark]}
-        const bg=mix(color,0x071326,.16)
-        const fg=mix(color,0xffffff,.14)
-        const base=y*6*stride+x*4
-        const paper=0xff000000|((bg&255)<<16)|(bg&65280)|(bg>>16)
-        const ink=0xff000000|((fg&255)<<16)|(fg&65280)|(fg>>16)
-        for(let j=base;j<base+6*stride;j+=stride) {
-          pixels[j]=pixels[j+1]=pixels[j+2]=pixels[j+3]=paper
-        }
-        for(const offset of masks[color===0xffffff?5:symbol]) pixels[base+offset]=ink
       }
     }
-    ctx.putImageData(frame,0,0)
+    composite()
+    ctx.putImageData(frame,0,-offset*6,0,offset*6,stride,rows*6)
     drawDeer(ctx,deerLeft*4,(deerFeet+liftY)*6,time,light.dark)
     if(baseY<rows+25) drawCat(ctx,left*4,baseY*6,time,light.dark,mix(accent,mix(season.sky,light.horizon,.2+warm),.32),cat,now)
   }
+  return {draw,input}
 }

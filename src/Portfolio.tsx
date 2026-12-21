@@ -67,7 +67,7 @@ function Study({project,navigate}:{project:typeof projects[number],navigate:Navi
  </dialog>
 }
 
-export function Portfolio({page,progress,navigate}:{page:string,progress:number,navigate:Navigate}){
+export function Portfolio({page,navigate}:{page:string,navigate:Navigate}){
  const detail=projects.find(p=>page==='work/'+p.slug)
  const touch=useRef([0,0])
  const sections=[
@@ -96,9 +96,8 @@ export function Portfolio({page,progress,navigate}:{page:string,progress:number,
  ]
  return <div className="chapters">
   {stops.map((id,i)=>{
-   const distance=Math.min(1,Math.abs(progress*(stops.length-1)-i))
    return <section key={id} id={id} className={id.split('-')[0]+' chapter'}
-    style={{'--project':colors[i-4],'--distance':distance} as CSSProperties}
+    style={{'--project':colors[i-4]} as CSSProperties}
     onTouchStart={e=>{touch.current=[e.touches[0].clientX,e.touches[0].clientY]}}
     onTouchEnd={e=>{
      if(!id.startsWith('work'))return

@@ -41,7 +41,7 @@ const faceCells=face.flatMap((row,y)=>Array.from(row,(ch,i)=>({
 
 // A separate, finer character grid keeps the landscape resolution unchanged.
 export function createTabby() {
-  const sheet=document.createElement('canvas')
+  const sheet=typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas')
   const w=56,h=72
   sheet.width=w*4
   sheet.height=h*6
@@ -58,7 +58,7 @@ export function createTabby() {
     }
   }
   let last=''
-  return (ctx:CanvasRenderingContext2D,x:number,y:number,t:number,dark:number,tint:number,
+  return (ctx:CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D,x:number,y:number,t:number,dark:number,tint:number,
     cat:{awake:number,purr:number,meal:number},now:number)=>{
     const meal=now<cat.meal
     const happy=!meal && now<cat.purr

@@ -1,11 +1,12 @@
 import type { Season } from './seasons'
-import { useEffect, useRef } from 'react'
-import { createLandscape } from './landscape'
+import { useEffect, useRef, useState } from 'react'
+import type { Input, Notice } from './landscape'
+import type { Frame, renderer } from './renderer'
 
-type Props={paused:boolean,progress:number,season:Season,hour:number,tint:number,openAbout:()=>void}
+type Props={paused:boolean,camera:{current:{progress:number,redraw:()=>void}},season:Season,hour:number,tint:number,openAbout:()=>void}
 
 export default function Winter(props:Props){
-  const {paused,progress}=props
+  const {paused,camera}=props
   const actions=useRef(props)
   actions.current=props
   const canvas=useRef<HTMLCanvasElement>(null)
@@ -38,44 +39,138 @@ export default function Winter(props:Props){
         timers.current.push(window.setTimeout(()=>redraw.current(),until-now+20))
     }
   }
+  const [fallback,setFallback]=useState(false)
+  const update=useRef(()=>{})
   useEffect(()=>{
     const element=canvas.current!
-    const init=()=>createLandscape(element,()=>actions.current,cat.current,pet.current!)
-    let draw=init()
+    const music=document.querySelector('audio')
+    const notify=(message:Notice)=>{
+      if(message.kind==='peak') return actions.current.openAbout()
+      if(message.kind==='cursor'){
+        element.style.cursor=message.title?'pointer':'default'
+        element.title=message.title
+        return
+      }
+      const zone=pet.current!
+      zone.hidden=message.hidden
+      for(const key of ['left','top','width','height'] as const) zone.style[key]=message[key]*100+'%'
+    }
+    let worker:Worker|undefined
+    let send:ReturnType<typeof renderer>
+    // A single frame in flight prevents a slow device queuing stale scroll positions.
+    let busy=false,disposed=false
+    let pending:Frame|undefined
+    function deliver(frame:Frame){
+      if(busy){
+        pending=frame
+        return
+      }
+      busy=!!worker
+      send({type:'frame',frame})
+    }
+    if(!paused&&!fallback&&typeof Worker!=='undefined'&&element.transferControlToOffscreen){
+      try{
+        worker=new Worker(new URL('./scene.worker.ts',import.meta.url),{type:'module'})
+        worker.onerror=()=>setFallback(true)
+        worker.onmessage=({data}:MessageEvent<Notice|{kind:'ready'}>)=>{
+          if(data.kind==='ready'){
+            busy=false
+            if(pending){
+              const latest=pending
+              pending=undefined
+              deliver(latest)
+            }
+          }else notify(data)
+        }
+        const surface=element.transferControlToOffscreen()
+        worker.postMessage({type:'init',canvas:surface},[surface])
+        send=message=>worker!.postMessage(message)
+      }catch{
+        worker?.terminate()
+        setFallback(true)
+        return
+      }
+    }else{
+      // Load the main-thread renderer only for reduced motion or fallback.
+      const queue:Parameters<typeof send>[0][]=[]
+      send=message=>queue.push(message)
+      import('./renderer').then(({renderer})=>{
+        if(disposed)return
+        send=renderer(element,notify)
+        for(const message of queue) send(message)
+        queue.length=0
+      })
+    }
+    function state(){
+      const {season,tint,hour,paused}=actions.current
+      return {season,tint,hour,paused}
+    }
+    update.current=()=>send({type:'state',state:state()})
+    function size(){
+      send({type:'size',width:element.clientWidth,height:element.clientHeight,state:state()})
+    }
+    size()
+    let press:PointerEvent|null=null
+    function input(kind:Input['kind'],e?:PointerEvent){
+      send({type:'input',input:{kind,u:e?e.offsetX/element.clientWidth:0,v:e?e.offsetY/element.clientHeight:0}})
+    }
+    element.onpointermove=e=>{if(e.pointerType==='mouse')input('move',e)}
+    element.onpointerleave=()=>input('leave')
+    element.onpointerdown=e=>{press=e.button===0?e:null}
+    element.onpointercancel=()=>{press=null}
+    element.onpointerup=e=>{
+      const down=press
+      press=null
+      if(down?.pointerId===e.pointerId&&Math.hypot(e.pageX-down.pageX,e.pageY-down.pageY)<=7)input('tap',e)
+    }
+    element.onkeydown=e=>{
+      if(e.altKey||e.ctrlKey||e.metaKey)return
+      if(e.key==='Enter')actions.current.openAbout()
+      if(e.key.toLowerCase()==='s')input('pine')
+      if(e.key.toLowerCase()==='r')input('lake')
+    }
     let last=performance.now(),frame=0,next=last
-    const interval=1000/60
     function render(now:number){
-      if(!paused) frame=requestAnimationFrame(render)
-      if(!paused&&now<next-1) return
+      if(!paused)frame=requestAnimationFrame(render)
+      if(!paused&&now<next-1)return
+      const interval=1000/60
       next=Math.max(next+interval,now-interval*.4)
       const elapsed=paused?0:Math.max(0,Math.min(.12,(now-last)/1000))
       time.current+=elapsed
       last=now
-      const target=actions.current.progress
+      const target=camera.current.progress
       const delta=target-cameraPosition.current
       cameraPosition.current=paused||Math.abs(delta)<.0001?target:cameraPosition.current+delta*(1-Math.exp(-9.56*elapsed))
-      draw(time.current,cameraPosition.current)
+      deliver({time:time.current,progress:cameraPosition.current,cat:cat.current,
+        now:performance.now(),musicTime:music&&!music.paused?music.currentTime:-1})
     }
     function resize(){
-      draw=init()
-      draw(time.current,cameraPosition.current)
+      size()
+      if(paused)render(performance.now())
     }
     redraw.current=()=>{if(paused)render(performance.now())}
+    const view=camera.current
+    view.redraw=redraw.current
     render(last)
     window.addEventListener('resize',resize)
     return ()=>{
+      disposed=true
+      view.redraw=()=>{}
+      update.current=()=>{}
+      worker?.terminate()
       cancelAnimationFrame(frame)
       window.removeEventListener('resize',resize)
     }
-  },[paused])
+  },[paused,camera,fallback])
   useEffect(()=>{
+    update.current()
     if(!paused) return
     redraw.current()
     const timer=window.setInterval(()=>redraw.current(),60000)
     return ()=>window.clearInterval(timer)
-  },[paused,progress,props.season,props.hour,props.tint])
+  },[paused,props.season,props.hour,props.tint])
   return <>
-    <canvas ref={canvas} tabIndex={0} role="img" aria-keyshortcuts="Enter R S"
+    <canvas key={paused?'still':fallback?'local':'live'} ref={canvas} tabIndex={0} role="img" aria-keyshortcuts="Enter R S"
       aria-label="Mountain lake. Enter opens About, R ripples the lake, S shakes pines."/>
     <div className="cat-zone" ref={pet} hidden>
       <button className="tabby" aria-label="Sleeping cat. Stroke to pet or tap three times to wake."

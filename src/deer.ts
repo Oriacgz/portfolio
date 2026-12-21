@@ -69,13 +69,13 @@ const colors:Record<string,number>={
 }
 
 export function createDeer(){
-  const sheet=document.createElement('canvas')
+  const sheet=typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas')
   sheet.width=44*4
   sheet.height=(crown.length+body.length)*6
   const pen=sheet.getContext('2d')!
   pen.font='bold 7px monospace'
   let last=''
-  return (ctx:CanvasRenderingContext2D,x:number,y:number,time:number,dark:number)=>{
+  return (ctx:CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D,x:number,y:number,time:number,dark:number)=>{
     const visit=time%83
     if(visit<=13 || visit>=26 || y-120>=ctx.canvas.height) return
     const blink=visit%4<.22

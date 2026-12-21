@@ -5,6 +5,7 @@ import { audioUrls, tracks } from './tracks'
 
 // Keep fine control near silence while retaining full range.
 const gain=(percent:number)=>(percent/100)**2
+const hasMusic=audioUrls.some(Boolean)
 const bars=[3,6,4,8,5,9,4,6,3]
 const icons={
   volume:['    #  # ','   ##   #','##### # #','##### # #','##### # #','   ##   #','    #  # '],
@@ -89,13 +90,13 @@ export function Radio({sky,index,setIndex,onEnter}:{onEnter:()=>void,sky:number,
       <h2 id="welcome"><Lettering text={about.name}/></h2>
       <p>Somewhere between seasons</p>
       <div className="entry-actions">
-        <button disabled={!audioUrls[index]} onClick={()=>enter(true)}>Enter with music</button>
+        {hasMusic&&<button disabled={!audioUrls[index]} onClick={()=>enter(true)}>Enter with music</button>}
         <button onClick={()=>enter(false)}>Enter silently</button>
       </div>
-      <small>{track.title} / Instrumental{!audioUrls[index] && ' / Unavailable'}</small>
+      {hasMusic&&<small>{track.title} / Instrumental</small>}
     </dialog>
     <audio ref={player} preload="none" onPlaying={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>step(1)}/>
-    <div className="radio" role="group" aria-label="Music player"
+    {hasMusic&&<div className="radio" role="group" aria-label="Music player"
       style={{color:"color-mix(in srgb,var(--glow) 65%,rgb("+accent.join(",")+"))"}} ref={radio}
       onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)) minimize()}}
       onKeyDown={event=>{
@@ -130,6 +131,6 @@ export function Radio({sky,index,setIndex,onEnter}:{onEnter:()=>void,sky:number,
         <output>{level}%</output>
       </label>
       {error && <small role="status">{error}</small>}
-    </div>
+    </div>}
   </>
 }
