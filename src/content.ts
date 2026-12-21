@@ -1,6 +1,6 @@
 export const about={
   name:'Apoorva Puranik', role:'Full-stack developer',
-  email:'papoorva25@email.com', resume:'/Apoorva_Puranik_Resume.pdf',
+  email:'papoorva25@email.com', resume:import.meta.env.BASE_URL+'Apoorva_Puranik_Resume.pdf',
   links:[{label:'GitHub',href:'https://github.com/Oriacgz'},
     {label:'LinkedIn',href:'https://www.linkedin.com/in/apoorva-puranik-62702b273/'}],
   intro:['I build web applications and backend services in Rust, Python and JavaScript.',

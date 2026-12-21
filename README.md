@@ -26,9 +26,9 @@ Open the local URL printed by Vite. Choose **Enter silently** to explore without
 
 ## Optional instrumental radio
 
-Place instrumental MP3s in [public/music](public/music/) using the [exact filenames](src/music/README.md). Restart Vite after adding or removing tracks. The radio chooses an available opening track by local month and hour and starts at 10% volume.
+Place instrumental MP3s in [public/music](public/music/) using the [exact filenames](src/music/README.md). Restart Vite after adding or removing tracks. Without recordings the site offers silent entry and hides playback controls. With recordings the radio chooses an available opening track by local month and hour and starts at 10% volume.
 
-Git ignores local recordings and keeps `public/music/.gitkeep` so the directory exists on a fresh clone. For a remote build, supply the MP3s separately **before** running `npm run build`. Vite inventories the files at startup and copies everything in `public/` to the published site. Only include files intended for public distribution.
+Git allows the five listed MP3s in `public/music/` and ignores other files there except `.gitkeep`. Commit the MP3s with the site so GitHub Pages can build the playlist. Vite inventories the files at startup and copies everything in `public/` to the published site. Only include files intended for public distribution.
 
 ## Check and deploy
 
@@ -39,6 +39,16 @@ npx vite preview
 ```
 
 The build runs TypeScript checks and creates the static site in `dist/`. Preview it locally, then publish `dist/` to a static host. For a Git-based deployment, use `npm run build` as the build command and `dist` as the output directory.
+
+### Vercel configuration
+
+Use the repository root of a branch containing the Vite app. The checked-in `vercel.json` uses `npm ci`, `npm run build`, and `dist`. Hash links like `/#work/aura` work without rewrites. Only content-hashed bundles in `/assets/` receive immutable caching. Keep mutable public files outside that directory.
+
+The site loads scripts and audio from its own origin. Review the content security policy before adding external services. The favicon is text-only SVG. Social metadata uses text so no raster preview image is required.
+
+### GitHub Pages project site
+
+Run `npm run build:pages` for the `/portfolio/` project path. This writes a separate `dist-pages/` directory. Use `npm run build` for a custom domain served at the root. Neither command publishes anything. GitHub Pages ignores Vercel headers.
 
 ## Editing guide
 

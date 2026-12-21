@@ -1,0 +1,7 @@
+scratch/
+output/
+dist/
+dist-pages/
+node_modules/
+.env*
+

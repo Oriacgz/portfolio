@@ -6,7 +6,7 @@ import { places } from './places'
 import { Radio } from './Radio'
 import { Portfolio } from './Portfolio'
 import { about, projects } from './content'
-import { Component, type ReactNode, type MouseEvent, lazy, Suspense, useEffect, useState } from 'react'
+import { Component, type ReactNode, type MouseEvent, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { stops } from './journey'
 import './style.css'
@@ -76,7 +76,9 @@ function App() {
     document.getElementById(id)?.scrollIntoView({behavior:instant||project?'instant':'auto'})
   }
   const [paused,setPaused] = useState(motion.matches)
-  const [progress,setProgress] = useState(0)
+  const [index,setIndex]=useState(0)
+  const trail=useRef<HTMLDivElement>(null)
+  const camera=useRef({progress:0,redraw:()=>{}})
   const scenery=useScenery(scenic)
   const [month,setMonth]=useState(-1)
   const [hour,setHour]=useState(-1)
@@ -85,14 +87,32 @@ function App() {
   useEffect(()=>{
     document.title=about.name+' | '+about.role
     const chapters=stops.map(id=>document.getElementById(id)!)
+    let centers:number[]=[]
+    function measure(){
+      centers=chapters.map(el=>el.offsetTop+el.offsetHeight/2)
+      update()
+    }
     function update() {
       const y=scrollY+innerHeight/2
-      const centers=chapters.map(el=>el.offsetTop+el.offsetHeight/2)
       const next=centers.findIndex(c=>c>y)
       const position=next<0?centers.length-1:next===0?0:next-1+(y-centers[next-1])/(centers[next]-centers[next-1])
-      setProgress(position/(centers.length-1))
+      // Keep continuous scroll updates off the React render path.
+      const progress=position/(centers.length-1)
+      if(camera.current.progress!==progress){
+        camera.current.progress=progress
+        camera.current.redraw()
+        if(trail.current) trail.current.style.transform='scaleX('+progress+')'
+        setIndex(Math.round(position))
+      }
+      chapters.forEach((el,i)=>{
+        const distance=String(Math.min(1,Math.abs(position-i)))
+        if(el.style.getPropertyValue('--distance')!==distance){
+          el.style.setProperty('--distance',distance)
+          el.classList.toggle('nearby',distance!=='1')
+        }
+      })
     }
-    const observer=new ResizeObserver(update)
+    const observer=new ResizeObserver(measure)
     chapters.forEach(el=>observer.observe(el))
     function preference() { setPaused(motion.matches) }
     function restore(){show(location.hash,true)}
@@ -104,8 +124,8 @@ function App() {
     if(location.hash) restore()
     motion.addEventListener('change',preference)
     window.addEventListener('scroll',update)
-    window.addEventListener('resize',update)
-    update()
+    window.addEventListener('resize',measure)
+    measure()
     return ()=>{
       observer.disconnect()
       window.removeEventListener('popstate',restore)
@@ -114,7 +134,7 @@ function App() {
       history.scrollRestoration='auto'
       motion.removeEventListener('change',preference)
       window.removeEventListener('scroll',update)
-      window.removeEventListener('resize',update)
+      window.removeEventListener('resize',measure)
     }
   },[])
   useEffect(()=>{
@@ -133,7 +153,6 @@ function App() {
     else if(location.hash !== hash) history.pushState(null,'',hash)
     show(hash,false)
   }
-  const index=Math.round(progress*(stops.length-1))
   const active=stops[index].split('-')[0]
   const next=stops[(index+1)%stops.length]
   return <Face.Provider value={faceFor(calendar.scene)}><main data-month={calendar.name} data-face={faceFor(calendar.scene)} className={[paused?'still':'',scenic?'immersive':'',scenic&&scenery.hidden?'idle':''].join(' ')}>
@@ -144,7 +163,7 @@ function App() {
             if(scenic) return
             if(location.hash!=='#about') history.pushState(null,'','#about')
             show('#about',false)
-          }} paused={paused} progress={progress}/>
+          }} paused={paused} camera={camera}/>
       </Suspense></Boundary>
     </div>
     <header>
@@ -194,8 +213,8 @@ function App() {
         <button className="scene-reset" onClick={()=>{setMonth(-1);setWeather(0);setHour(-1)}}>Reset to automatic</button>
       </div>
     </>}
-    <Portfolio page={entered?page:''} progress={progress} navigate={navigate}/>
-    <div className="trail" aria-hidden="true" style={{width:progress*100+'%'}}/>
+    <Portfolio page={entered?page:''} navigate={navigate}/>
+    <div className="trail" aria-hidden="true" ref={trail}/>
     <Radio onEnter={()=>setEntered(true)} sky={calendar.scene.sky} index={track} setIndex={setTrack}/>
     <footer>
       <button ref={scenery.toggle} aria-pressed={scenic} onClick={()=>setScenic(!scenic)}>{scenic?'Return to portfolio':'Stay Here'}</button>

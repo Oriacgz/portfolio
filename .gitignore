@@ -1,12 +1,18 @@
 # Dependencies and generated builds
 node_modules/
 dist/
+dist-pages/
 .vite/
 *.tsbuildinfo
 
-# Local music files. Keep the directory for Vite's startup scan.
+# Track only the five radio tracks and the empty-directory placeholder.
 /public/music/*
 !/public/music/.gitkeep
+!/public/music/k-instrumental.mp3
+!/public/music/apocalypse-instrumental.mp3
+!/public/music/sunsetz-instrumental.mp3
+!/public/music/cry-instrumental.mp3
+!/public/music/sweet-instrumental.mp3
 /src/music/*.mp3
 
 # Local settings and credentials
