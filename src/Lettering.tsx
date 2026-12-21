@@ -23,18 +23,20 @@ export const Face=createContext<keyof typeof faces>('snow')
 function typeset(text:string,face:keyof typeof faces){
  const [font,ink,top,bottom]=faces[face]
  const mask=document.createElement('canvas')
- mask.width=420
  mask.height=36
  const pen=mask.getContext('2d')!
  pen.font=font
- pen.fillText(text,4,26)
- const pixels=pen.getImageData(0,0,420,36).data
+ const width=Math.ceil(pen.measureText(text).width)+16
+ mask.width=width
+ pen.font=font
+ pen.fillText(text,6,26)
+ const pixels=pen.getImageData(0,0,width,36).data
  const lines:string[]=[]
- let left=420,right=0
+ let left=width,right=0
  for(let y=0;y<36;y++){
   let row=''
-  for(let x=0;x<420;x++){
-   if(pixels[(420*y+x)*4+3]>92){
+  for(let x=0;x<width;x++){
+   if(pixels[(width*y+x)*4+3]>92){
     row+=ink[(x+y)%ink.length]
     left=Math.min(left,x)
     right=Math.max(right,x)

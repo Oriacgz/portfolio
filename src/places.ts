@@ -17,6 +17,21 @@ const horizons=[
   [.18,.18,.23,.24,.51,.55,.32,.32,.18,.15,.15],
   [.24,.3,.34,.39,.47,.39,.31,.29,.28,.38,.4]
 ]
+// Portrait compositions use fewer, broader silhouettes around the water.
+// Sample across the same eleven anchors so rotating blends the framing.
+const narrowHorizons=[
+  [.34,.36,.38,.43,.52,.55,.54,.49,.41,.37,.33],
+  [.55,.49,.42,.32,.41,.47,.42,.36,.41,.48,.52],
+  [.55,.51,.47,.43,.37,.30,.36,.42,.47,.52,.55],
+  [.48,.46,.45,.47,.51,.56,.58,.56,.52,.49,.47],
+  [.47,.49,.53,.61,.73,.81,.79,.71,.61,.55,.52],
+  [.32,.36,.4,.47,.5,.56,.51,.45,.41,.34,.3],
+  [.28,.32,.36,.39,.4,.4,.4,.37,.33,.3,.29],
+  [.46,.43,.36,.38,.49,.55,.49,.33,.32,.42,.46],
+  [.57,.55,.56,.59,.62,.65,.64,.61,.56,.54,.55],
+  [.31,.32,.33,.42,.49,.55,.54,.45,.38,.37,.36],
+  [.38,.4,.44,.47,.51,.54,.5,.45,.41,.4,.37]
+]
 const stone=[0x84acd0,0x635d82,0x8385ae,0x779c77,0xb08468,0x386366,0x344d61,0x476577,0x728e87,0xa14f3c,0x6c6a7b]
 const light=[0xeaf7ff,0xf2c9cb,0xffe4ee,0xf6dc90,0xffd097,0x92bdb4,0x75969c,0xc5e1d9,0xdad68f,0xffbe70,0xcab8ae]
 type Grid={terrain:Uint32Array,forest:Uint32Array,foreground:Uint32Array,slopes:Int8Array,symbols:Uint8Array}
@@ -30,40 +45,74 @@ export function makePlace(month:number,cols:number,rows:number,shore:number,bank
   const terrain=new Uint32Array(count),forest=new Uint32Array(count)
   const foreground=new Uint32Array(count),slopes=new Int8Array(count)
   const symbols=original.symbols.slice()
-  const horizon=horizons[month]
   const cliff=[0,4,6,7,9].includes(month)
   const smooth=[3,8,10].includes(month)
   const {floor,sin,abs,max,min}=Math
+  const portrait=min(1,max(0,(1.35-cols/rows)/.68))
+  const horizon=horizons[month].map((v,j)=>v+(narrowHorizons[month][j]-v)*portrait)
+  const spanScale=1-.52*portrait
+  const frost=month<2
+  const escarpment=month===9||month===4||month===6
+  const relief=[.18,.13,.09,.05,.13,.16,.12,.16,.06,.14,.1][month]
+  const ridges=new Float32Array(cols)
   for(let x=0;x<cols;x++){
-    const u=x/cols, j=floor(u*10), f=u*10-j
-    const k=cliff ? f**4/(f**4+(1-f)**4) : smooth ? f*f*(3-2*f) : f
-    const grit=(noise(u*32,month)-.5)*.045+(noise(u*130,month)-.5)*.018
-    const top=horizon[j]+(horizon[j+1]-horizon[j])*k+grit*(smooth ? .19 : 1)
-    for(let y=0;y<=shore;y++){
+    const u=x/cols
+    const warped=max(0,min(.9999,u+(noise(u*14,month+2)-.5)*.035))
+    const j=floor(warped*10),f=warped*10-j
+    const ease=f*f*(3-2*f)
+    const k=cliff ? (1-portrait)*f**4/(f**4+(1-f)**4)+portrait*ease : smooth ? ease : f
+    const grit=(noise(u*32,month)-.5)*.058+(noise(u*130,month)-.5)*.025+(noise(x*.78,3)-.5)*.016
+    const ridge=horizon[j]+(horizon[j+1]-horizon[j])*k+grit*(smooth ? .24:1)*(1-.47*portrait)
+    ridges[x]=ridge
+  }
+  for(let x=0;x<cols;x++){
+    const u=x/cols,edge=abs(u-.5)*2
+    const span=max(2,floor(cols*.032))
+    const slope=ridges[min(cols-1,x+span)]-ridges[max(0,x-span)]
+    const tilt=Math.tanh(slope*19)
+    const top=ridges[x]
+    const far=max(.055,top-relief*(.32+noise(u*13*spanScale,month)*.56)+.024*sin(u*39*spanScale))
+    const summit=month===1 ? (u<.4 ? .3:.5) : .5
+    const grainLine=noise(u*91,2)
+    for(let y=max(0,floor(rows*min(top,far)));y<=shore;y++){
       const i=y*cols+x,v=y/rows,d=v-top
-      if(d<0) continue
-      const texture=noise(x*1.71,y*1.17)
-      const grain=noise(u*141,v*93)
-      const seam=u+v*(cliff ? .04 : .24)+noise(u*12,v*9)*.034
-      const rock=noise(seam*37,v*5)*.55+noise(seam*97,v*14)*.28+grain*.17
-      const band=sin(v*133+4*sin(u*8)+rock*3)
-      const shade=rock*.65+(horizon[j+1]-horizon[j])*.9+(cliff?band*.1:0)
-      let color=mix(stone[month],light[month],shade)
-      if(month<=2 && d<.085+rock*.13 && rock>d*3) color=mix(color,0xfff6eb,.58+grain*.35)
-      color=mix(color,0xc3d6e7,min(.57,d*.92))
-      symbols[i]=cliff ? (band>.4?14:12) : (rock>.52?9:10)
-      if(texture>.44) symbols[i]=3+floor(texture*6)
-      slopes[i]=Math.round((rock-.5)*125)
-      // Overlapping hills and islands, with a clear channel between banks.
-      if(!cliff || month===7) for(let layer=0;layer<3;layer++){
-        const edge=.51+.086*layer+.063*sin(u*9+month+layer*3)+.036*sin(u*17+layer)+grit*.35
-        if(v<edge) continue
-        color=mix(stone[month],0x123a43,.18+layer*.23)
-        color=mix(color,light[month],(.06+grain*.15+max(0,.05-v+edge)*4))
-        symbols[i]=grain>.5?3:5
-        if((month===3 || month===2) && grain>.79) color=month===3?0xffeda3:0xffcedd
+      const grain=noise(u*141,v*93),texture=noise(x*1.71,y*1.17)
+      const crinkle=noise(u*19,v*11)*.028+grain*.005
+      const seam=u*spanScale+crinkle+(cliff ? v*.07 : (u< summit ? .56:-.56)*(v-top*.32))
+      const rock=noise(seam*34,v*5)*.58+noise(seam*103,v*16)*.28+grain*.14
+      const stratum=v+.032*sin(u*14)+.008*sin(u*43)+.004*grain
+      const ledge=noise(stratum*110,month)
+      const face=rock*1.35-.4-tilt*.29+texture*.09
+      const strata=escarpment ? ledge*.32+(ledge>.72 ? .19:0) : 0
+      const shade=face+strata
+      let color=mix(mix(stone[month],0x10233e,.48),light[month],shade*.74)
+      if(d<0){
+        color=mix(color,0xc3d6e7,.52+(v-far)*1.4)
+      }else{
+        if(month<=2){
+          const snow=(rock-tilt*.14-.29-d*(month===0 ? .86:1.85))*6
+          color=mix(color,mix(0x98b4d3,0xfff6eb,.45+face*.57),snow)
+        }
+        if(month===7||month===5||month===6){
+          const moss=grain*.2+noise(u*53,v*29)*.5+rock*.45
+          color=mix(color,0x32614b,(moss-.54)*3+max(0,.07-d)*7)
+        }
+        color=mix(color,0xc3d6e7,min(.56,d*.82))
       }
-      if(texture>.6) symbols[i]=floor(texture*9)
+      slopes[i]=Math.round(min(124,max(-124,tilt*65+(rock-.5)*120)))
+      symbols[i]=texture>.53?floor(texture*9):escarpment?(ledge>.5?14:12):tilt>0?10:9
+      // Offset ridgelines leave an open sightline through the valley.
+      for(let layer=0;layer<3;layer++){
+        const height=(smooth ? .21:cliff ? .12:.18)*(1-layer*.29)
+        const bank=.706-height*(.18+edge)+.031*sin(u*13+month+layer*3)+.018*sin(u*29+layer)-grainLine*.014
+        if(v<bank || (month===6 && abs(u-.5)<.08) || (month===4 && edge<.55)) continue
+        const patch=noise(u*49+layer,v*37)
+        const sun=grain*.14+patch*.23+max(0,.06-v+bank)*3
+        color=mix(mix(stone[month],0x0c2737,.32+layer*.24),light[month],sun*.68)
+        if(month===3||month===8)color=mix(0x254e46,light[month],sun*1.28)
+        if((month===3||month===2)&&patch>.63&&texture>.82)color=month===3?0xffeda3:0xffcedd
+        symbols[i]=grain>.5?3:5
+      }
       terrain[i]=color
     }
     for(let y=banks[x]||rows;y<rows;y++) foreground[y*cols+x]=original.foreground[y*cols+x]
@@ -71,29 +120,90 @@ export function makePlace(month:number,cols:number,rows:number,shore:number,bank
 
   let seed=377+month*79
   const rand=()=> (seed=seed*16807%2147483647)/2147483647
+  // Paint far silhouettes first. The nearer boughs break up their edges.
+  let layer=forest
   function dot(x:number,y:number,color:number){
-    if(x>=0 && x<cols && y>=0 && y<rows) foreground[floor(y)*cols+floor(x)]=color
+    if(x<0||x>=cols||y<0||y>=rows)return
+    const i=floor(y)*cols+floor(x)
+    layer[i]=color
+    symbols[i]=3+((i*17+x*5)&7)
   }
-  function tree(u:number,height:number,kind:'pine'|'round'|'bare'|'palm',near=true){
-    const root=u*cols, base=near?(banks[floor(root)]||shore):shore
-    const h=height*rows*Math.min(1,.52+cols/rows*.46)
-    const lean=(rand()-.5)*.24+(kind==='palm' ? .2 : 0)
-    const wood=near?0x322a38:0x303244
+  const canopy=[.33,.32,.25,.16,.11,.44,.32,.24,.12,.21,.34][month]
+  for(let depth=0;depth<3;depth++){
+    for(let n=0;n<cols*.86;n++){
+      const u=rand(),edge=abs(u-.5)*2
+      if(edge<.08+depth*.14 || (month===4&&edge<.66) || (month===6&&edge<.18))continue
+      const x=u*cols
+      const height=canopy*(.6+noise(u*13,depth)*.56)*edge**1.4*(1-portrait*.45)
+      const h=rows*(.013+height*(.18+rand()*.39))
+      const base=shore-rows*height*(2-depth)*.32
+      const tone=(2-depth)*.14+rand()*.13
+      const broad=[2,3,4,7,8,9].includes(month)
+      const radius=h*(broad ? .48:.19)
+      for(let j=0;j<=h;j++){
+        const t=j/h
+        const width=radius*(broad?Math.sqrt(1-t*t):1-t)*(.57+rand()*.64)
+        for(let k=-width;k<=width;k++){
+          const lit=t*.16+rand()*.14-k/max(1,radius)*.07
+          dot(x+k,base-j+rand()*1.5,mix(0x0b2335,frost?0xbcd4ec:0xe4dfc9,tone+lit))
+        }
+      }
+    }
+  }
+  // Islets taper into the lake, with a reflected band of sedges.
+  if(month===8)for(const center of [.19,.79]){
+    for(let n=0;n<cols*.48;n++){
+      const x=rand()*2-1
+      const h=rows*(1-x*x)*(.028+.088*rand())*(1-portrait*.5)
+      for(let j=0;j<h;j++)dot((center+x*.143)*cols+j*.09,shore-j,mix(0x21372d,0xedd783,j/h*.75))
+    }
+  }
+  layer=foreground
+  // Rocky outcrops, grasses and reed beds along the waterline.
+  const reeds=month===8
+  for(const side of [0,1]){
+    for(let n=0;n<72;n++){
+      const u=rand()*(reeds ? .39:.29)
+      const x=floor(abs(side-u)*(cols-1))
+      const y=min(rows-1,banks[x]||rows-1)
+      const r=(.007+rand()**3*.039)*min(cols,rows)
+      for(let j=0;j<r;j++){
+        const w=Math.sqrt(1-(j/r)**2)*r*(1.3+rand()*.3)
+        for(let k=-w;k<=w;k++){
+          const shine=j/r*.54-k/r*.12+rand()*.17
+          dot(x+k,y-j,mix(0x18233a,frost?0xf0f8ff:0xa9a4a6,shine))
+        }
+      }
+      if(frost)continue
+      const h=rows*(reeds ? .12:.042)*(.3+rand())
+      for(let stem=0;stem<6;stem++){
+        const lean=rand()-.5
+        const len=h*rand()
+        for(let j=0;j<len;j++)dot(x+j*lean,y-j,mix(0x192836,0xe7cf83,j/h*.6+rand()*.18))
+        if(reeds||month===3)for(let j=0;j<4;j++)dot(x+len*lean,y-len-j,0xfad98f)
+      }
+    }
+  }
+  function tree(u:number,height:number,kind:'pine'|'round'|'bare'|'palm'){
+    const root=u*cols, base=banks[floor(root)]||shore
+    const h=height*rows*(1-.36*portrait)
+    const lean=(rand()-.5)*.24+(kind==='palm' ? .2 : 0)+portrait*(.5-u)*(kind==='round' ? -.08:.24)
+    const wood=0x322a38
     function branch(x:number,y:number,length:number,angle:number,level:number){
-      const dx=Math.cos(angle)*min(1.35,cols/rows*1.6),dy=sin(angle)
+      const dx=Math.cos(angle)*(1.35-.19*portrait),dy=sin(angle)
       for(let i=0;i<length;i++){
-        const width=floor(length*.088*(1-i/length))
+        const width=floor(length*.126*(1-i/length))
         for(let w=-width;w<=width;w++) dot(x+dx*i+w,y+dy*i,wood)
       }
       x+=dx*length;y+=dy*length
       if(level>0){
         for(const side of [-1,1]) branch(x,y,length*(.55+rand()*.24),angle+side*(.27+rand()*.55),level-1)
       } else if(kind==='round'){
-        const radius=min(h,cols*.52)*(.105+rand()*.105)
+        const radius=min(h,cols*.52)*(.077+rand()*.089)*(1+.16*portrait)
         for(let j=-radius;j<=radius;j++) for(let i=-radius*1.5;i<radius*1.5;i++){
           if((i*i*.45+j*j)/radius**2>.69+rand()*.42) continue
-          const glow=.34-j/radius*.36+rand()*.27+noise((x+i)*.16,(y+j)*.16)*.4
-          dot(x+i,y+j,mix(0x142736,0xffedef,glow**3))
+          const glow=.28-j/radius*.29+rand()*.19+noise((x+i)*.18,(y+j)*.18)*.57
+          dot(x+i,y+j,mix(0x142736,0xffedef,glow**2))
         }
       }
     }
@@ -106,42 +216,45 @@ export function makePlace(month:number,cols:number,rows:number,shore:number,bank
       const x=root+j*lean
       for(let i=0;i<=h*.023;i++) dot(x+i,base-j,wood)
       if(kind==='pine' && j>h*.14){
-        const width=(h-j)*(.14+rand()*.23)
-        for(let k=-width;k<=width;k++) dot(x+k,base-j+abs(k)*.48+rand()*2,mix(0x172c40,0xdceaf6,rand()**3))
+        const width=h*.22*(1-j/h)**.78*(.48+rand()*.67)
+        for(let k=-width;k<=width;k++){
+          const tips=rand()*h*.052
+          const py=base-j+abs(k)*.43+rand()*1.4
+          for(let l=0;l<=tips;l++){
+            const gleam=l>tips*.55 && sin(j*.38+k*.25)>.1
+            dot(x+k,py-l,mix(0x102337,frost?0xf0f6ff:0x93be8f,gleam ? .58+rand()*.4:rand()*.22))
+          }
+        }
       }
     }
-    if(kind==='palm') for(let n=0;n<12;n++){
+    if(kind==='palm') for(let n=0;n<19;n++){
       const span=min(h,cols*.58)*(.15+rand()*.38)*(n%2?1:-1)
       const arc=h*(.05+rand()*.17)
       for(let j=0;j<abs(span);j++){
         const f=j/abs(span)
         const y=base-h-arc*sin(f*2.7)+h*f*f*(n/28)
-        for(let i=0;i<h*(1-f)*rand()*.12;i++) dot(tip+Math.sign(span)*j,y+i,0x314654)
+        for(let i=0;i<h*(1-f)*rand()*.12;i++) dot(tip+Math.sign(span)*j,y+i,mix(0x142437,0xbad479,rand()*.4+.31*(1-f)))
       }
     }
   }
-  const density=[18,55,24,10,0,104,46,35,8,16,32][month]
-  for(let i=0;i<density;i++){
-    const u=rand()
-    if(abs(u-.5)<.11) continue
-    tree(u,(.04+rand()*.23)*abs(u-.5)*2,month===2||month===3?'round':'pine',false)
+  if(frost||month===5||month===6){
+    for(const side of [0,1])for(let i=0;i<13;i++){
+      const inset=i===0 ? .075:rand()*.255
+      const h=(i===0 ? .79:.28+rand()*.41)*(1-inset*2.3)
+      tree(abs(side-inset),h*(month===0&&side===1 ? .65:1),'pine')
+    }
   }
   switch(month){
-    case 0: tree(.035,.39,'pine');tree(.93,.24,'pine');break
-    case 1: tree(.94,.64,'bare');tree(.08,.32,'pine');break
-    case 2: tree(.08,.61,'round');tree(.89,.42,'round');break
-    case 3: tree(.81,.34,'round');break
-    case 4: tree(.08,.54,'palm');tree(.15,.38,'palm');break
-    case 5: case 6:
-      for(let i=0;i<(month===5?22:9);i++) {
-        const inset=rand()*.2
-        tree(i%2?inset:1-inset,(.36+rand()*.45)*(1-inset*2),'pine')
-      }
-      break
-    case 7: tree(.92,.49,'round');break
-    case 8: break
-    case 9: tree(.14,.48,'round');tree(.95,.36,'round');break
-    case 10: tree(.09,.68,'bare');tree(.86,.51,'bare');tree(.96,.72,'bare')
+    case 1: tree(.94,.67,'bare');break
+    case 2: tree(.04,.69,'round');tree(.92,.51,'round');break
+    case 3: tree(.04,.46,'round');tree(.89,.36,'round');break
+    case 4: tree(.06,.59,'palm');tree(.15,.38,'palm');tree(.96,.48,'palm');break
+    case 7: tree(.92,.56,'round');tree(.03,.32,'round');break
+    case 8: tree(.035,.52,'round');tree(.97,.27,'round');break
+    case 9: tree(.08,.58,'round');tree(.94,.43,'round');break
+    case 10:
+      for(let i=0;i<16;i++)tree(abs(i%2-rand()*.24),.21+rand()*.37,'bare')
+      tree(.09,.78,'bare');tree(.86,.55,'bare');tree(.96,.72,'bare')
   }
   return {terrain,slopes,forest,foreground,symbols}
 }

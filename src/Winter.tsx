@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Input, Notice } from './landscape'
 import type { Frame, renderer } from './renderer'
 
-type Props={paused:boolean,camera:{current:{progress:number,redraw:()=>void}},season:Season,hour:number,tint:number,openAbout:()=>void}
+type Props={scenic:boolean,paused:boolean,camera:{current:{progress:number,redraw:()=>void}},season:Season,hour:number,tint:number,openAbout:()=>void}
 
 export default function Winter(props:Props){
   const {paused,camera}=props
@@ -102,8 +102,8 @@ export default function Winter(props:Props){
       })
     }
     function state(){
-      const {season,tint,hour,paused}=actions.current
-      return {season,tint,hour,paused}
+      const {season,tint,hour,paused,scenic}=actions.current
+      return {season,tint,hour,paused,scenic}
     }
     update.current=()=>send({type:'state',state:state()})
     function size(){
@@ -168,10 +168,10 @@ export default function Winter(props:Props){
     redraw.current()
     const timer=window.setInterval(()=>redraw.current(),60000)
     return ()=>window.clearInterval(timer)
-  },[paused,props.season,props.hour,props.tint])
+  },[paused,props.season,props.hour,props.tint,props.scenic])
   return <>
     <canvas key={paused?'still':fallback?'local':'live'} ref={canvas} tabIndex={0} role="img" aria-keyshortcuts="Enter R S"
-      aria-label="Mountain lake. Enter opens About, R ripples the lake, S shakes pines."/>
+      aria-label="Mountain lake. Enter opens Projects, R ripples the lake, S shakes pines."/>
     <div className="cat-zone" ref={pet} hidden>
       <button className="tabby" aria-label="Sleeping cat. Stroke to pet or tap three times to wake."
         onPointerDown={e=>{

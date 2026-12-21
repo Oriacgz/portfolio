@@ -24,14 +24,14 @@ main[data-month] {
  --rim:color-mix(in srgb,var(--glow) 38%,transparent);
  --bevel:inset 0 2px #fff2,inset 0 -3px #0003,inset 0 0 0 1px var(--rim)
 }
-main #menu-toggle,main :is(nav,footer button,footer a,.season-toggle,.actions a,.story button,.close,.entry-actions button,.cat-zone .feed) {
+main #menu-toggle,main :is(nav,footer button,footer a,.season-toggle,.actions a,.chapters button,.close,.entry-actions button,.cat-zone .feed) {
  background:var(--panel); color:var(--hover); box-shadow:var(--bevel); border-color:var(--rim)
 }
 main .study,main #season-panel { background:color-mix(in srgb,var(--ink) 92%,var(--leaf)); border-color:var(--rim) }
 main #season-panel { color:var(--glow) }
 main #season-panel :is(select,.time-grid button) { background:var(--ink); border-color:var(--rim) }
 main .radio :is(.now-playing,.transport,#music-level) { background:var(--panel); border-color:var(--rim) }
-main :is(.actions:not(.arrows) a:first-child,.story button[aria-pressed=true],.entry-actions button:first-child,.season-toggle:has(+ :popover-open)),
+main :is(.actions a:first-child,.entry-actions button:first-child,.season-toggle:has(+ :popover-open)),
 main #season-panel button[aria-pressed=true] {
  background:var(--glow); color:var(--ink); box-shadow:inset 0 2px #fff6,inset 0 -3px #0003
 }
@@ -43,7 +43,7 @@ main :is(.actions a,.close) { display:inline-block }
 @media(hover:hover){
  main :is(.actions a,.close,footer a,button:not(:disabled,.tabby)):hover { translate:0 var(--lift) }
 
- main #menu-toggle:hover,main[data-month] :is(.actions a,.close,footer a,button:not(:disabled,.tabby)):hover,
+ main #menu-toggle:hover,main[data-month] :is(.actions a,.close,footer a,button:not(:disabled,.tabby,.slot)):hover,
  main[data-month] #season-panel :is(select,button):hover {
   background:var(--hover); color:var(--ink); text-shadow:none;
   box-shadow:inset 0 2px #fffc,inset 0 -4px var(--glow),inset 0 0 0 1px var(--glow)
@@ -66,7 +66,7 @@ main :is(button:not(.tabby),a,select):focus-visible {
 /* Keep the navigation centered independently of the scene control. */
 #portfolio-nav {
  gap:2px; padding:5px; background:color-mix(in srgb,var(--ink) 86%,transparent);
- backdrop-filter:blur(9px); font:600 13px/1.2 monospace
+ font:600 13px/1.2 monospace
 }
 #portfolio-nav a {
  display:flex; align-items:center; justify-content:center; gap:9px; min-height:40px;
