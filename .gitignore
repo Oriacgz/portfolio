@@ -1,2 +1,35 @@
-.agents
+# Dependencies and generated builds
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
 
+# Local music files. Keep the directory for Vite's startup scan.
+/public/music/*
+!/public/music/.gitkeep
+/src/music/*.mp3
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+*.local
+.vercel/
+.netlify/
+
+# Diagnostics, browser checks and recovery copies
+*.log
+.eslintcache
+coverage/
+playwright-report/
+test-results/
+scratch/
+
+# Editor and operating system files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/tasks.json
+.DS_Store
+Thumbs.db
+Desktop.ini
