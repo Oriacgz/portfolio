@@ -25,6 +25,8 @@ export function Radio({sky,index,setIndex,onEnter}:{onEnter:()=>void,sky:number,
   const [playing,setPlaying]=useState(false)
   const [error,setError]=useState('')
   const [open,setOpen]=useState(false)
+  const [expanded,setExpanded]=useState(false)
+  const details=useRef<HTMLButtonElement>(null)
   const volume=useRef(10)
   const [level,setLevel]=useState(10)
   const radio=useRef<HTMLDivElement>(null)
@@ -32,6 +34,7 @@ export function Radio({sky,index,setIndex,onEnter}:{onEnter:()=>void,sky:number,
   const track=tracks[index]
   const accent=[16,8,0].map(shift=>Math.round(80+((sky>>shift)&255)*.49+((track.tint>>shift)&255)*.24))
   function minimize(){
+    setExpanded(false)
     setOpen(false)
   }
 
@@ -40,13 +43,13 @@ export function Radio({sky,index,setIndex,onEnter}:{onEnter:()=>void,sky:number,
   },[])
 
   useEffect(()=>{
-    if(!open) return
+    if(!open && !expanded) return
     function outside(event:PointerEvent) {
       if(!radio.current?.contains(event.target as Node)) minimize()
     }
     document.addEventListener('pointerdown',outside)
     return ()=>document.removeEventListener('pointerdown',outside)
-  },[open])
+  },[open,expanded])
 
   function select(next:number) {
     const audio=player.current!
@@ -96,17 +99,25 @@ export function Radio({sky,index,setIndex,onEnter}:{onEnter:()=>void,sky:number,
       {hasMusic&&<small>{track.title} / Instrumental</small>}
     </dialog>
     <audio ref={player} preload="none" onPlaying={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>step(1)}/>
-    {hasMusic&&<div className="radio" role="group" aria-label="Music player"
+    {hasMusic&&<div className="radio" data-expanded={expanded} role="group" aria-label="Music player"
       style={{color:"color-mix(in srgb,var(--glow) 65%,rgb("+accent.join(",")+"))"}} ref={radio}
       onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)) minimize()}}
       onKeyDown={event=>{
-        if(event.key==='Escape' && open){
+        if(event.key==='Escape' && (open||expanded)){
           event.stopPropagation()
-          minimize()
-          toggle.current?.focus()
+          if(open){
+            setOpen(false)
+            toggle.current?.focus()
+          }else{
+            minimize()
+            details.current?.focus()
+          }
         }
       }}>
       <div className="now-playing">
+        <button className="track-details" ref={details} aria-expanded={expanded}
+          aria-label={track.title+(expanded?', hide controls':', show controls')}
+          onClick={()=>expanded?minimize():setExpanded(true)}/>
         {playing && <span className="wave" aria-hidden="true">
           {bars.map((height,i)=><span key={i} style={{animationDelay:-i*.27+'s'}}>{'#'.repeat(height)}</span>)}
         </span>}

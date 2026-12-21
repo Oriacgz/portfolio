@@ -29,7 +29,7 @@ select { background:#112341; padding:8px; border:1px solid #ffffff45; border-rad
 .cat-zone .tabby:active { cursor:grabbing; }
 .cat-zone .feed { position:absolute; right:100%; bottom:45%; white-space:nowrap; background:#10253aed; color:#ffecd4; font:13px monospace; padding:9px 12px; visibility:hidden; transition:visibility 0s .45s; }
 .cat-zone:hover .feed,.cat-zone:focus-within .feed { visibility:visible; transition-delay:0s; }
-html:has(.entrance[open]),html:has(.immersive) { overflow:hidden; }
+html:has(.entrance[open]) { overflow:hidden; }
 main:has(.entrance[open]) > :is(header,footer,.radio,.chapters) { visibility:hidden; }
 .entrance { background:none; border:0; color:#fff7ea; text-align:center; padding:24px 10px; max-width:94vw; text-shadow:0 2px 10px #061329; }
 .entrance::backdrop { background:radial-gradient(ellipse at center,#041326bc,#06152a40); }
@@ -124,7 +124,7 @@ main:has(.entrance[open]) .season-toggle { display:none; }
 .time-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:5px; }
 #season-panel .time-grid button { font-size:13px; border:1px solid #b9d4ee44; background:#05132588; }
 #season-panel button:hover { background:#b9d4ee1c; }
-#season-panel .time-grid [aria-pressed=true] { background:color-mix(in srgb,currentColor 18%,#051325); border-color:currentColor; box-shadow:inset 0 -3px currentColor; }
+#season-panel .time-grid [aria-pressed=true] { background:color-mix(in srgb,currentColor 17%,#051325); border-color:currentColor; box-shadow:inset 0 -3px currentColor; }
 #season-panel .scene-reset { display:block; width:100%; border-top:1px dashed #b9d4ee55; border-radius:0; min-height:50px; font-size:13px; }
 @media(max-width:760px),(max-height:500px) and (max-width:980px){
   .season-toggle { top:var(--top); right:50%; transform:translateX(50%); padding-inline:11px; }
@@ -166,6 +166,7 @@ main:has(.entrance[open]) .season-toggle { display:none; }
   .radio { width:166px; }
   .transport button { min-height:42px; }
   footer, .immersive footer { left:auto; right:var(--edge); bottom:var(--bottom); }
+  .immersive .season-toggle { left:var(--edge); right:auto; transform:none; }
   footer button { position:fixed; top:var(--top); right:var(--edge); }
 }
 @media(max-width:359px){ footer button { padding:8px; font-size:12px; } }

@@ -1,28 +1,160 @@
-import { useEffect, useRef, useState, type MouseEvent, type CSSProperties } from 'react'
-import { about, projects, skills } from './content'
-import { stops } from './journey'
-import { Lettering } from './Lettering'
-
+import { useContext, useEffect, useRef, useState, type MouseEvent } from 'react'
+import { about, projects, type Project } from './content'
+import { Face, Lettering } from './Lettering'
 import { drawLogo } from './logos'
+import { Toolkit, Sprite } from './Toolkit'
 
-const colors=['#ffd49d','#a3e4ff','#d0c0ff','#a5edd1']
-function Relic({index}:{index:number}){
- const art=useRef<HTMLCanvasElement>(null)
- useEffect(()=>{drawLogo(art.current!,index)},[index])
- return <div className="relic" aria-hidden="true"><b>*</b>
-  <canvas ref={art} width={540} height={360}/><b>+</b></div>
+type Navigate=(event:MouseEvent<HTMLAnchorElement>)=>void
+type Props={page:string,navigate:Navigate,closeStudy:()=>void}
+
+declare const __SHOTS__:string[]
+function Art({project}:{project:Project}){
+ const canvas=useRef<HTMLCanvasElement>(null)
+ useEffect(()=>{
+  const el=canvas.current!
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  let visible=false,frame=0,timer:number|undefined
+  function sync(){
+   clearInterval(timer)
+   if(!visible||document.hidden||reduced.matches){
+    drawLogo(el,project.slug)
+    return
+   }
+   timer=window.setInterval(()=>{
+    frame=(frame+1)%18
+    drawLogo(el,project.slug,frame)
+   },190)
+  }
+  drawLogo(el,project.slug)
+  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()})
+  observer.observe(el)
+  reduced.addEventListener('change',sync)
+  document.addEventListener('visibilitychange',sync)
+  return ()=>{
+   clearInterval(timer)
+   observer.disconnect()
+   reduced.removeEventListener('change',sync)
+   document.removeEventListener('visibilitychange',sync)
+  }
+ },[project.slug])
+ return <canvas className="emblem" aria-hidden="true" ref={canvas} width={540} height={360}/>
 }
-const groups=[...new Set(skills.map(s=>s.group))]
-function Skills(){
- const [selected,choose]=useState(skills[0])
- return <>
-  {groups.map(group=><div key={group} className="group">
-   <small>{group}</small>
-   {skills.filter(s=>s.group===group).map(s=><button key={s.name} aria-pressed={s===selected}
-     onFocus={()=>choose(s)} onClick={()=>choose(s)}>{s.name}</button>)}
-  </div>)}
-  <p aria-live="polite" className="example">{selected.example}</p>
- </>
+
+function Ornament(){
+ const face=useContext(Face)
+ const art={snow:'-*-',rain:'///',blossom:'-@-',sun:'-o-',fog:'~~~',autumn:'<+>'}
+ return <span aria-hidden="true" className="ornament">{art[face]}</span>
+}
+
+function Heading({title,number}:{title:string,number:string}){
+ return <div className="section-name">
+  <small aria-hidden="true"><Ornament/> -- {number} -- <Ornament/></small>
+  <h2><Lettering text={title}/></h2>
+ </div>
+}
+
+function Home({navigate}:{navigate:Navigate}){
+ return <section className="chapter home" id="home" tabIndex={-1}>
+  <div className="hero" data-reveal>
+   <h1><Lettering text={about.name}/></h1>
+   <p className="pitch">I turn slow, messy processes into software that works.</p>
+   <p className="byline">{about.role} <span aria-hidden="true"> / </span> Rust, Python, JavaScript <span aria-hidden="true"> / </span> Class of 2027</p>
+   <div className="signs">
+    <div className="sign panel" data-reveal><Sprite name="people"/><div><strong>150+</strong>users served</div></div>
+    <div className="sign panel" data-reveal><Sprite name="trophy"/><div><strong>SIH 2025</strong>National Finalist</div></div>
+   </div>
+   <div className="actions"><a href="#projects" onClick={navigate}>See what I've built</a><a href={about.resume}>Resume</a></div>
+  </div>
+ </section>
+}
+
+function Quest({project:p,index,navigate}:{project:Project,index:number,navigate:Navigate}){
+ const [failed,setFailed]=useState(false)
+ const featured=index<2
+ const file=featured&&!failed?__SHOTS__.find(key=>key.split('.')[0]===p.slug):undefined
+ return <article className={'panel quest '+(featured?'featured':'compact')+(index===1?' reverse':'')}
+  id={'project-'+p.slug} tabIndex={-1} aria-labelledby={p.slug+'-title'} data-reveal>
+  <div className={file?'art framed':'art'}>
+   {file&&<img src={import.meta.env.BASE_URL+'shots/'+file}
+     loading="lazy" alt={p.name+' application interface'} onError={()=>setFailed(true)}/>}
+   <Art project={p}/>
+  </div>
+  <div className="brief">
+   {featured&&<small>Quest 0{index+1}</small>}
+   <h3 id={p.slug+'-title'}>{p.name}</h3>
+   <p className="hook">{p.headline}</p>
+   {featured&&<p>{p.problem}</p>}
+   <p>{p.built}</p>
+   {featured&&<strong className="proof">{p.result}</strong>}
+   <ul className="tags" aria-label="Technology">{p.tags.map(tag=><li key={tag}>{tag}</li>)}</ul>
+  </div>
+  {featured&&<ol className="flow" aria-label="Workflow">
+   {p.steps.map((step,i)=><li key={step}>
+    {i>0&&<span className="arrow" aria-hidden="true">--&gt;</span>}
+    <span className="stage"><span aria-hidden="true">[</span>{step}<span aria-hidden="true">]</span></span>
+   </li>)}
+  </ol>}
+  <div className="actions">
+   <a href={'#projects/'+p.slug} onClick={navigate} aria-label={p.name+' case study'}>Case study</a>
+   <a href={p.source} aria-label={p.name+' on GitHub'}>GitHub</a>
+  </div>
+ </article>
+}
+
+function Study({project,close}:{project:Project,close:()=>void}){
+ const ref=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{
+  const el=ref.current!
+  const previous=document.activeElement
+  el.showModal()
+  return ()=>{
+   el.close()
+   if(previous instanceof HTMLElement&&previous.isConnected&&previous!==document.body)
+    previous.focus({preventScroll:true})
+  }
+ },[])
+ return <dialog className="study panel" ref={ref} aria-labelledby="study-name"
+   onCancel={e=>{e.preventDefault();close()}}
+   onClick={e=>{if(e.target===ref.current)close()}}>
+  <div>
+   <button type="button" className="close" onClick={close} aria-label="Close case study">X</button>
+   <small>Case study</small><h2 id="study-name"><Lettering text={project.name}/></h2>
+   {[['Problem',project.problem],['What I built',project.built],['Hardest challenge',project.challenge],['Result',project.result]].map(([title,text])=>
+    <div key={title}><h3>{title}</h3><p>{text}</p></div>)}
+   <div className="actions"><a href={project.source}>GitHub</a><button onClick={close}>Back to portfolio</button></div>
+  </div>
+ </dialog>
+}
+
+function Experience(){
+ return <section className="chapter" id="experience" tabIndex={-1}>
+  <Heading number="02" title="Where I made things faster."/>
+  <div className="path" data-reveal>
+   <span className="marker" aria-hidden="true">*</span>
+   <article className="panel signpost">
+    <div><small>Jun - Jul 2025</small>
+     <h3>Rust Backend Developer Intern</h3>
+     <strong>IntelliConnectQ Analytics</strong>
+     <p>Built and optimized 5 REST APIs in Rust and Axum to handle requests faster under peak load. Worked with frontend developers on integration.</p>
+    </div>
+    <div className="rust" aria-hidden="true"><Sprite name="Rust"/><Lettering text="Rust"/></div>
+   </article>
+  </div>
+ </section>
+}
+
+function Achievements(){
+ return <section className="chapter" id="achievements" tabIndex={-1}>
+  <Heading number="04" title="Achievements"/>
+  <div className="badges">{([
+   ['trophy','SIH 2025','National Finalist'],
+   ['seal','Oracle','Java and DBMS Fundamentals, 2024'],
+   ['cap','BE IT','A.P. Shah Institute, 2023-2027 / SGPA 7.98']
+  ] as const).map(([icon,title,label])=>
+   <article className="panel badge" key={title} data-reveal>
+    <span aria-hidden="true"><Ornament/> * <Ornament/></span><Sprite name={icon}/><h3>{title}</h3><p>{label}</p>
+   </article>)}</div>
+ </section>
 }
 
 function Contact(){
@@ -31,83 +163,37 @@ function Contact(){
   try{await navigator.clipboard.writeText(about.email);set('Copied')}
   catch{set('Select the address to copy it.')}
  }
- return <>
-  <p>Have a project in mind? I would love to hear about it.</p>
-  <div className="actions"><a href={'mailto:'+about.email}>{about.email}</a>
-   <button onClick={copy} aria-live="polite">{result||'Copy'}</button></div>
-  <div className="actions">{about.links.map(l=><a key={l.label} href={l.href}>{l.label}</a>)}
-   <a href={about.resume}>Resume</a></div>
- </>
-}
-
-type Navigate=(e:MouseEvent<HTMLAnchorElement>)=>void
-function Study({project,navigate}:{project:typeof projects[number],navigate:Navigate}){
- const ref=useRef<HTMLDialogElement>(null)
- const close=()=>ref.current?.querySelector<HTMLAnchorElement>('.close')?.click()
- const back='#'+stops[4+projects.indexOf(project)]
- useEffect(()=>{
-  const el=ref.current!
-  el.showModal()
-  return ()=>el.close()
- },[])
- return <dialog className="study" ref={ref} aria-label={project.name}
-   onCancel={e=>{e.preventDefault();close()}}
-   onClick={e=>{if(e.target===ref.current)close()}}>
-  <div>
-   <a className="close" href={back} onClick={navigate} aria-label="Close case study">X</a>
-   <small>Selected work</small><h2><Lettering text={project.name}/></h2>
-   <p>{project.problem} {project.contribution}</p>
-   <ol>{project.steps.map(step=><li key={step}>{step}</li>)}</ol>
-   <h3>Engineering challenge</h3><p>{project.challenge}</p>
-   <h3>Result</h3><p>{project.outcome}</p>
-   <small>{project.tools}</small>
-   <div className="actions">{project.source&&<a href={project.source}>GitHub</a>}
-    <a href={back} onClick={navigate}>Back to landscape</a></div>
+ return <section className="chapter" id="contact" tabIndex={-1}>
+  <Heading number="05" title="Contact"/>
+  <div className="mailbox panel" data-reveal>
+   <div className="letter"><Sprite name="mail"/></div>
+   <h3>Have a hard problem? I'd like to work on it.</h3>
+   <div className="address"><a href={'mailto:'+about.email}>{about.email}</a>
+    <button onClick={copy}>Copy</button></div>
+   <div role="status">{result}</div>
+   <div className="actions">{about.links.map(l=><a key={l.label} href={l.href}>{l.label}</a>)}
+    <a href={about.resume}>Resume</a></div>
   </div>
- </dialog>
+ </section>
 }
 
-export function Portfolio({page,navigate}:{page:string,navigate:Navigate}){
- const detail=projects.find(p=>page==='work/'+p.slug)
- const touch=useRef([0,0])
- const sections=[
-  <><small>{about.role}</small><h1><Lettering text={about.name}/></h1>
-   <p>{about.intro[0]}</p><div className="actions">
-   <a href="#work" onClick={navigate}>Selected work</a><a href={about.resume}>Resume</a></div></>,
-  <><small>01 / About</small><h2><Lettering text="Hello"/></h2>
-   <p>I am Apoorva, an Information Technology student in Thane. I work across the stack, from Rust services to the ASCII landscape you see here.</p>
-   <p>{about.intro[1]}</p><div className="actions"><a href="#experience" onClick={navigate}>My experience</a></div></>,
-  <><small>02 / Experience</small><h2><Lettering text="Milestones"/></h2>
-   <ol>{about.journal.map(j=><li key={j.title}><strong>{j.title}</strong><br/>{j.text}</li>)}</ol></>,
-  <><small>03 / Skills</small><h2><Lettering text="Toolkit"/></h2><Skills/></>,
-  ...projects.map((p,i)=><>
-   <Relic index={i}/>
-   <small>04 / Selected work &nbsp; {i+1} of {projects.length}</small>
-   <h2><Lettering text={p.name}/></h2>
-   <p>{p.summary}</p><div className="tools">{p.tools}</div>
-   <div className="actions"><a href={'#work/'+p.slug} onClick={navigate}>Case study</a>
-   {p.source&&<a href={p.source}>GitHub</a>}</div>
-   <div className="actions arrows">
-    <a href={'#'+stops[4+(i+projects.length-1)%projects.length]} aria-label="Previous project" onClick={navigate}>&lt;</a>
-    <a href={'#'+stops[4+(i+1)%projects.length]} aria-label="Next project" onClick={navigate}>&gt;</a>
-   </div>
-  </>),
-  <><small>05 / Contact</small><h2><Lettering text="Say hello"/></h2><Contact/></>
- ]
+export function Portfolio({page,navigate,closeStudy}:Props){
+ const detail=projects.find(p=>page==='projects/'+p.slug)
  return <div className="chapters">
-  {stops.map((id,i)=>{
-   return <section key={id} id={id} className={id.split('-')[0]+' chapter'}
-    style={{'--project':colors[i-4]} as CSSProperties}
-    onTouchStart={e=>{touch.current=[e.touches[0].clientX,e.touches[0].clientY]}}
-    onTouchEnd={e=>{
-     if(!id.startsWith('work'))return
-     const dx=e.changedTouches[0].clientX-touch.current[0]
-     if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(e.changedTouches[0].clientY-touch.current[1]))
-      e.currentTarget.querySelectorAll<HTMLAnchorElement>('.arrows a')[dx<0?1:0].click()
-    }}>
-    <div className="story">{sections[i]}</div>
-   </section>
-  })}
-  {detail&&<Study project={detail} navigate={navigate}/>}
+  <Home navigate={navigate}/>
+  <section id="projects" className="chapter" tabIndex={-1}>
+   <Heading number="01" title="Things I've built"/>
+   <div className="quests">{projects.map((project,index)=>
+    <Quest key={project.slug} project={project} index={index} navigate={navigate}/>)}</div>
+  </section>
+  <Experience/>
+  <section id="toolkit" className="chapter" tabIndex={-1}>
+   <div className="chest" data-reveal aria-hidden="true"><Sprite name="lid"/><span className="treasure">+ * +</span><Sprite name="chest"/></div>
+   <Heading number="03" title="Toolkit"/>
+   <Toolkit navigate={navigate}/>
+  </section>
+  <Achievements/>
+  <Contact/>
+  {detail&&<Study key={detail.slug} project={detail} close={closeStudy}/>}
  </div>
 }

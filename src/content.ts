@@ -2,49 +2,69 @@ export const about={
   name:'Apoorva Puranik', role:'Full-stack developer',
   email:'papoorva25@email.com', resume:import.meta.env.BASE_URL+'Apoorva_Puranik_Resume.pdf',
   links:[{label:'GitHub',href:'https://github.com/Oriacgz'},
-    {label:'LinkedIn',href:'https://www.linkedin.com/in/apoorva-puranik-62702b273/'}],
-  intro:['I build web applications and backend services in Rust, Python and JavaScript.',
-    'At IntelliConnectQ Analytics, I optimized five Rust API endpoints and reduced average latency under peak load by 18%.'],
-  journal:[
-    {title:'2025 / Smart India Hackathon',text:'National finalist for IP-based attack detection.'},
-    {title:'2025 / IntelliConnectQ Analytics',text:'I worked with frontend developers to integrate and troubleshoot Rust services.'},
-    {title:'2023-2027 / A.P. Shah Institute of Technology',text:'BE in Information Technology, Thane.'}
-  ]
+    {label:'LinkedIn',href:'https://www.linkedin.com/in/apoorva-puranik-62702b273/'}]
 }
-export const skills=[
-  ['Languages','Rust','{}','I used Axum to build and optimize REST endpoints.'],
-  ['Languages','Python','>>','I analyzed HTTP traffic in AURA and built the HistoFacts API.'],
-  ['Languages','JavaScript','JS','I built dashboards and approval workflows for ReimburseFlow.'],
-  ['Languages','Java','()','Oracle Java Fundamentals, 2024.'],
-  ['Languages','SQL','<>','I used PostgreSQL to store quiz and reimbursement records.'],
-  ['Web','React','*','I built seven role-specific dashboards for ReimburseFlow.'],
-  ['Web','Node.js / Express','=>','I built a multi-stage approval workflow with role-based access.'],
-  ['Web','FastAPI','/','HistoFacts uses WebSockets for live quizzes.'],
-  ['Web','Django REST','[]','I connected the AURA traffic analysis pipeline to its dashboard.'],
-  ['Data and delivery','PostgreSQL / MongoDB','::','I managed application data and documents for ReimburseFlow.'],
-  ['Data and delivery','Redis / BullMQ','~','I queued reimbursement email notifications.'],
-  ['Data and delivery','Docker / Nginx','#','I packaged HistoFacts services behind an API gateway.'],
-  ['Data and delivery','GitHub Actions','+','I added continuous integration to HistoFacts.']
-].map(([group,name,icon,example])=>({group,name,icon,example}))
+
 export const projects=[
-  {slug:'histofacts',name:'HistoFacts',icon:'[?]',summary:'History lessons, study notes and live multiplayer quizzes.',
-   steps:['Choose a topic','Generate study notes','Join a live quiz'],problem:'Students need a way to practice what they just read.',
-   contribution:'I built a React and FastAPI platform that generates study materials and quizzes.',
-   challenge:'Keeping players in sync during a live quiz required WebSockets and asynchronous database operations.',
-   outcome:'32 backend and 11 frontend tests passed.',tools:'React / FastAPI / PostgreSQL / Docker',source:'https://github.com/Oriacgz/HistoFacts'},
-  {slug:'reimburseflow',name:'ReimburseFlow',icon:'[$]',summary:'Expense approvals and budget tracking for 150+ users.',
-   steps:['Submit a claim','Review documentation','Notify the applicant'],problem:'Claims move through several approval stages.',
-   contribution:'I built seven dashboards with live status, budgets and audit logs.',
-   challenge:'Each role needs different permissions. I used role-based access and moved notifications into background jobs.',
-   outcome:'Automated approvals and notifications for over 150 active users.',tools:'React / Express / Redis / BullMQ',source:'https://github.com/Aspira-2k25/ReimburseFlow'},
-  {slug:'aura',name:'AURA',icon:'[!]',summary:'A network traffic analysis dashboard for Smart India Hackathon.',
-   steps:['Import traffic','Classify patterns','Review findings'],problem:'Analysts need context to prioritize unusual HTTP traffic.',
-   contribution:'I built a four-layer analysis pipeline and a dashboard with severity indicators.',
-   challenge:'The dashboard needs to explain individual findings across different capture formats.',
-   outcome:'The system flags 19+ categories and refreshes every five seconds.',tools:'Python / Django REST / React / BERT',source:'https://github.com/ez4cybersec/Project-Aura'},
-  {slug:'portfolio',name:'Seasonal portfolio',icon:'[*]',summary:'The interactive ASCII landscape you are exploring.',
-   steps:['Read local time','Draw the landscape','Explore the lake'],problem:'Keep the portfolio readable while the scenery changes.',
-   contribution:'I paired an ASCII character grid with accessible HTML navigation.',
-   challenge:'Zooming made characters lose definition. The camera now pans vertically at a fixed scale.',
-   outcome:'Twelve landscapes share one scroll journey and a seasonal radio.',tools:'TypeScript / React / Canvas',source:''}
-]
+  {slug:'reimburseflow',name:'ReimburseFlow',headline:'Killing the paper trail.',
+   problem:'Receipts went missing and applicants could not see where claims were waiting.',
+   built:'I built role-based portals that move each claim from submission through approval.',
+   challenge:'Each reviewer needs different permissions. I used role-based access and queued email notifications so reviews could continue while messages were sent.',
+   result:'150+ active users, 7 dashboards and audit logs for every stage.',
+   tags:['React','Express','PostgreSQL','MongoDB','Redis','BullMQ'],
+   steps:['Submit','HOD','Principal','Accounts'],source:'https://github.com/Aspira-2k25/ReimburseFlow'},
+  {slug:'distill',name:'Distill',headline:'Never lose a great AI conversation.',
+   problem:'Long AI chats are hard to save, search and reuse in a new conversation.',
+   built:'I built a Chrome and Brave extension that exports chats from Claude, ChatGPT, Gemini and Copilot or compacts them into reusable context.',
+   challenge:'The four platforms structure their chats differently. Distill gives users the same selection and export workflow across all four.',
+   result:'182 unit tests and 22 end-to-end tests.',
+   tags:['Chrome','Brave','Manifest V3'],steps:['Load','Select','Export or Compact'],source:'https://github.com/Oriacgz/Distill'},
+  {slug:'histofacts',name:'HistoFacts',headline:'History you can play.',
+   problem:'Students need a way to practice what they just read.',
+   built:'I combined 3D monuments, AI study notes and live multiplayer quizzes in one history app.',
+   challenge:'To keep players in sync during live quizzes, I used WebSockets and asynchronous database operations.',
+   result:'32 backend and 11 frontend tests passed.',
+   tags:['React','FastAPI','PostgreSQL','WebSockets','Docker'],steps:[],source:'https://github.com/Oriacgz/HistoFacts'},
+  {slug:'aura',name:'AURA',headline:'Finding attacks in web traffic.',
+   problem:'Analysts need to understand which unusual HTTP requests deserve attention.',
+   built:'For SIH 2025, I built a layered detection pipeline covering 19+ attack categories and a dashboard that highlights severity.',
+   challenge:'The dashboard needs to explain findings from PCAP, PCAPNG and CSV files in a consistent way.',
+   result:'The dashboard flags 19+ attack categories and refreshes every five seconds.',
+   tags:['Python','Django REST','BERT'],steps:[],source:'https://github.com/ez4cybersec/Project-Aura'}
+] as const
+export type Project=typeof projects[number]
+
+export const inventory=[
+  ['Languages',['Rust','Python','JavaScript','Java','SQL','HTML/CSS']],
+  ['Frameworks',['React','Node.js','Express','FastAPI','Django REST']],
+  ['Data',['PostgreSQL','MongoDB','Redis']],
+  ['Delivery',['Docker','Git','GitHub Actions','Jenkins','GCP','Vercel','Postman']],
+  ['Foundations',['DSA','OOP','DBMS']]
+] as const
+export type Skill=typeof inventory[number][1][number]
+export const skills:Record<Skill,readonly [string,Project['slug']?]>={
+ Rust:['I optimized REST APIs with Rust and Axum at IntelliConnectQ Analytics.'],
+ Python:['I built the history study API and analyzed HTTP traffic in AURA.','histofacts'],
+ JavaScript:['I built dashboards and approval workflows for expense claims.','reimburseflow'],
+ Java:['Oracle Java Fundamentals, 2024.'],
+ SQL:['I used PostgreSQL to store quizzes and reimbursement records.','histofacts'],
+ 'HTML/CSS':['Semantic page structure and responsive layouts for the web.'],
+ React:['I built seven dashboards for different roles.','reimburseflow'],
+ 'Node.js':['The runtime behind the expense approval workflow.','reimburseflow'],
+ Express:['I used role-based access to route claims between reviewers.','reimburseflow'],
+ FastAPI:['I used WebSockets to keep players in sync during quizzes.','histofacts'],
+ 'Django REST':['I connected the traffic analysis pipeline to its dashboard.','aura'],
+ PostgreSQL:['I stored study materials and quiz records.','histofacts'],
+ MongoDB:['Document storage for the expense workflow.','reimburseflow'],
+ Redis:['I queued email notifications with BullMQ.','reimburseflow'],
+ Docker:['I packaged services behind an API gateway.','histofacts'],
+ Git:['Version control for tracking changes and reviewing code.'],
+ 'GitHub Actions':['I added continuous integration to the history platform.','histofacts'],
+ Jenkins:['Build pipelines for testing and delivering changes.'],
+ GCP:['Cloud infrastructure for running applications and services.'],
+ Vercel:['Web builds, previews and deployments.'],
+ Postman:['Sending requests and inspecting API responses.'],
+ DSA:['Data structures and algorithms for organizing and processing information.'],
+ OOP:['Object-oriented programming for modeling behavior and state.'],
+ DBMS:['Database management systems for storing and querying data. Oracle DBMS Fundamentals, 2024.']
+}

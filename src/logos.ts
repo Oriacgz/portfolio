@@ -6,7 +6,8 @@ const palettes=[
  ['#153951','#21637a','#40949c','#8bdac7','#d9f4ce','#ffffff','#ffce80']
 ]
 
-function sprite(index:number){
+const ids={histofacts:0,reimburseflow:1,aura:2,distill:3}
+function sprite(index:number,frame:number){
  const rows=Array.from({length:60},()=>new Uint8Array(90))
  function dot(x:number,y:number,c:number){
   if(rows[y])rows[y][x]=c
@@ -41,6 +42,18 @@ function sprite(index:number){
     dot(x,top+y,ink?2:y===0?6:y>29?y%2?3:4:u>37?4:u<9?4:5)
    }
   }
+  // An edge lifts at the right and travels across the spine.
+  if(frame>0&&frame<8){
+   const edge=44+Math.round(33*Math.cos(frame*Math.PI/8))
+   const raised=Math.round(9*Math.sin(frame*Math.PI/8))
+   for(let x=Math.min(edge,44);x<=Math.max(edge,44);x++){
+    const t=Math.abs(x-44)/Math.max(1,Math.abs(edge-44))
+    const y=16-Math.round((raised+4)*t)
+    rect(x,y,1,32,4)
+    rect(x,y,1,29,6)
+    if(t>.22&&t<.82)for(let line=7;line<24;line+=5)dot(x,y+line,3)
+   }
+  }
   rect(44,16,2,37,2)
   for(let i=0;i<6;i++)rect(57+i,36,1,19-Math.min(i,5-i),7)
   star(44,6,5);star(22,4,2);star(69,5,3)
@@ -59,7 +72,7 @@ function sprite(index:number){
    oval(19,y-4,13,4,7);oval(19,y-4,10,3,4);oval(19,y-4,8,2,7)
   }
   ;[16,14,12,11].forEach((r,i)=>oval(65,39,r,r,[1,7,6,2][i]))
-  for(let i=0;i<15;i++)rect(57+i,37+(i<5?i:10-i),3,3,6)
+  for(let i=0;i<(frame===0?15:Math.min(15,(frame-1)*3));i++)rect(57+i,37+(i<5?i:10-i),3,3,6)
   star(75,11,4);star(12,21,3)
  }else if(index===2){
   // Faceted shield with a linked iris and circuit traces.
@@ -77,6 +90,11 @@ function sprite(index:number){
   }
   ;[9,7,5,3].forEach((r,i)=>oval(45,28,r,r,[2,7,3,1][i]))
   oval(42,25,2,2,6)
+  if(frame>0&&frame<10){
+   const y=17+frame*2
+   const span=Math.floor(18*(1-((y-28)/12)**2))
+   rect(45-span,y,2*span+1,1,7)
+  }
   for(const dir of [-1,1])for(const i of [-1,0,1]){
    const x=45+dir*(i?33:39),y=27+i*10
    rect(dir>0?70:x,y,i?9:15,1,4)
@@ -84,29 +102,26 @@ function sprite(index:number){
   }
   star(45,10,3)
  }else{
-  // Golden sun, snow lines, firs and their rippled reflection.
-  oval(30,18,13,13,7);oval(30,18,11,11,5)
-  for(let x=7;x<=83;x++){
-   const top=Math.round(Math.min(18+Math.abs(x-27)*.9,6+Math.abs(x-51)*1.12,22+Math.abs(x-68)))
-   for(let y=top;y<42;y++)
-    dot(x,y,y<22 && y-top<6+Math.round(Math.sin(x)*2) ? (x<51?6:4) : (x<51?3:2))
-   for(let y=42;y<57;y++)if(Math.abs(x-45)<38-(y-42)*1.6)
-    dot(x,y,(x+y*7)%17<6?4:Math.abs(x-32)<6?7:2)
+  // Conversation bubbles fold into a page with a corner turned down.
+  rect(7,9,47,27,2);rect(9,11,43,23,4)
+  for(let i=0;i<9;i++)rect(14,34+i,10-i,1,3)
+  for(let i=0;i<3;i++)rect(14,16+6*i,28-i*5,2,2)
+  rect(26,24,34,21,1);rect(28,26,30,17,3)
+  for(let i=0;i<3;i++)oval(33+6*i,frame%5===i+1?32:35,1,1,6)
+  rect(49,15,30,40,1);rect(51,17,26,36,5)
+  for(let i=0;i<10;i++){
+    rect(68+i,15,i+1,1,0)
+    rect(67,16+i,i+1,1,4)
   }
-  for(const [x,h] of [[12,21],[21,14],[72,18],[79,28],[62,12]]){
-   for(let i=0;i<h;i++){
-    const w=Math.floor(i*.24+i%6*.4)
-    rect(x-w,42-h+i,2*w+1,1,1)
-    if(i%6<2)rect(x-w,42-h+i,w,1,3)
-   }
-  }
-  star(69,9,3)
+  for(let i=0;i<(frame===0?4:Math.min(4,frame));i++)rect(55,29+i*5,16-i%2*5,2,2)
+  star(64,6,4);star(83,29,3);star(35,51,3)
  }
  return rows
 }
 
-export function drawLogo(canvas:HTMLCanvasElement,index:number){
- const grid=sprite(index)
+export function drawLogo(canvas:HTMLCanvasElement,slug:keyof typeof ids,frame=0){
+ const index=ids[slug]
+ const grid=sprite(index,frame)
  const ctx=canvas.getContext('2d')!
  ctx.clearRect(0,0,canvas.width,canvas.height)
  ctx.font='bold 10px monospace'

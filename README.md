@@ -19,8 +19,8 @@ Open the local URL printed by Vite. Choose **Enter silently** to explore without
 
 - Scroll or select **Next**. On phones, open **Menu** for portfolio links.
 - Choose **Scene** to preview a month, weather and time of day. **Local time** follows your clock. **Reset to automatic** also restores the local month and seasonal weather.
-- Select skills for real examples. Scroll, swipe horizontally over a project or use the arrows to change projects. Share a case study with its URL, such as `#work/aura`. Escape closes a study or leaves scenic mode.
-- Tap the lake for ripples or a pine to shake its branches. With the canvas focused, use **R** for ripples, **S** for branches, or **Enter** for About.
+- Explore the quest log, then use arrow keys or tap items in the Toolkit. Share a case study with its URL, such as `#projects/aura`. Escape closes a study or leaves scenic mode.
+- Tap the lake for ripples or a pine to shake its branches. With the canvas focused, use **R** for ripples, **S** for branches, or **Enter** for Projects.
 - Stroke the cat, tap three times to wake her, or select **Feed**.
 - Enable reduced motion in your system settings to stop continuous animation.
 
@@ -42,7 +42,7 @@ The build runs TypeScript checks and creates the static site in `dist/`. Preview
 
 ### Vercel configuration
 
-Use the repository root of a branch containing the Vite app. The checked-in `vercel.json` uses `npm ci`, `npm run build`, and `dist`. Hash links like `/#work/aura` work without rewrites. Only content-hashed bundles in `/assets/` receive immutable caching. Keep mutable public files outside that directory.
+Use the repository root of a branch containing the Vite app. The checked-in `vercel.json` uses `npm ci`, `npm run build`, and `dist`. Hash links like `/#projects/aura` work without rewrites. Only content-hashed bundles in `/assets/` receive immutable caching. Keep mutable public files outside that directory.
 
 The site loads scripts and audio from its own origin. Review the content security policy before adding external services. The favicon is text-only SVG. Social metadata uses text so no raster preview image is required.
 
@@ -52,9 +52,12 @@ Run `npm run build:pages` for the `/portfolio/` project path. This writes a sepa
 
 ## Editing guide
 
+To include real project screenshots, add `reimburseflow.webp` or `distill.webp` under `public/shots/` and restart Vite. PNG, JPG, JPEG and AVIF are also supported. Use one file per project. Without a screenshot, the project uses its ASCII emblem alone.
+
+
 | Change | Files |
 | --- | --- |
-| Profile, projects, skills and contact details | [content.ts](src/content.ts) |
+| Profile, projects, skills and contact details | [content.ts](src/content.ts), [Toolkit.tsx](src/Toolkit.tsx) |
 | Navigation, portfolio and responsive layout | [main.tsx](src/main.tsx), [Portfolio.tsx](src/Portfolio.tsx), [style.css](src/style.css), [journey.css](src/journey.css) |
 | Camera and rendering | [journey.ts](src/journey.ts), [Winter.tsx](src/Winter.tsx), [landscape.ts](src/landscape.ts) |
 | Terrain, weather and lighting | [places.ts](src/places.ts), [seasons.ts](src/seasons.ts), [lighting.ts](src/lighting.ts) |

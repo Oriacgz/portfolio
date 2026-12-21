@@ -44,7 +44,7 @@ function glyphMasks() {
   })
 }
 
-export type SceneState={season:Season,paused:boolean,tint:number,hour:number}
+export type SceneState={scenic:boolean,season:Season,paused:boolean,tint:number,hour:number}
 export type CatState={awake:number,purr:number,meal:number}
 export type Input={kind:'move'|'tap'|'leave'|'pine'|'lake',u:number,v:number}
 export type Notice={kind:'peak'}|{kind:'cursor',title:string}|{
@@ -108,9 +108,9 @@ export function createLandscape(canvas:HTMLCanvasElement|OffscreenCanvas,
   const peaks = [[0,.14,.86],[.25,.31,1.13],[.39,.29,1.5],[.536,.113,1.27],
     [.67,.235,1.28],[.83,.21,1.25],[1,.095,1.2]]
   for(let col=0;col<cols;col++) {
-    const x=col/cols
+    const x=col/cols+(.51-col/cols)*.48*portrait
     const crags=.065*(noise(x*29,0)-.5)+.029*(noise(x*94,1)-.5)+.012*(random()-.5)
-    const edge=abs(x-.51)*2
+    const edge=abs(col/cols-.51)*2
     const foothill=.663-edge**1.5*.4+noise(x*25,3)*.034
     for(let row=0;row<=shore;row++) {
       const i=row*cols+col
@@ -187,9 +187,14 @@ export function createLandscape(canvas:HTMLCanvasElement|OffscreenCanvas,
       pine(foreground,abs(side-offset)*cols,rows*(.94-offset*.49-.045*portrait),
         rows*(1-.4*portrait)*(.97-offset*2.8)*(i===0 ? 1.06 : .29+random()*.46),true)
     }
-    for(let j=0;j<cols*.36;j++) {
+    const bankWidth=cols*(.36+.11*portrait)
+    for(let j=0;j<bankWidth;j++) {
       const x=side?cols-1-j:j
-      const bank=floor(rows*(.846-.057*portrait+.18*(j/(cols*.36))**2+.04*noise(j*.043,side)))
+      const t=j/bankWidth
+      const alpineBank=.846+.18*t*t+.04*noise(j*.043,side)
+      // Give the animals level ground before the bank curves down to the water.
+      const phoneBank=.813+.2*t**2.7+.013*noise(t*6,side)+.008*noise(t*23,side)
+      const bank=floor(rows*(alpineBank+(phoneBank-alpineBank)*portrait))
       banks[x]=bank
       for(let y=bank;y<rows;y++) {
         foreground[y*cols+x]=mix(0xd6e5f6,0x395678,(y-bank)/rows*7+random()*.14)
@@ -212,7 +217,8 @@ export function createLandscape(canvas:HTMLCanvasElement|OffscreenCanvas,
     for(let x=0;x<cols;x++){
       const u=x/cols,i=y*cols+x
       const sample=(q:number)=>noise(q*10,v*13)*.6+noise(q*24,v*31)*.28+noise(q*62,v*77)*.12
-      const cloud=sample(u)*(1-u)+sample(u-1)*u
+      const span=1-.62*portrait
+      const cloud=sample(u*span)*(1-u)+sample((u-1)*span)*u
       const cover=clamp((cloud+v*.74-.56)*13)
       sky[i]=mix(air,mix(0xffebcb,0xc5bcd2,cloud*2-1),cover*(1-altitude*.55))
       if(noiseMap[(i*13+5)&65535]>.993-.01*altitude) stars[i]=(1-cover)*altitude**.6
@@ -295,7 +301,7 @@ export function createLandscape(canvas:HTMLCanvasElement|OffscreenCanvas,
   let song=controls().tint,previous=song,accent=song,changed=-10
   let setting=controls().hour, fromHour=0, shownHour=0, switched=-2
   function draw(time:number,progress:number,cat:CatState,now:number,musicTime:number){
-    const {season,hour,tint,paused}=controls()
+    const {season,hour,tint,paused,scenic}=controls()
     const today=new Date()
     const targetHour=hour<0?hourAt(today):hour
     if(setting!==hour){
@@ -316,7 +322,7 @@ export function createLandscape(canvas:HTMLCanvasElement|OffscreenCanvas,
     clock=time
     // Fade between project light washes without changing the local clock.
     const chapter=progress*8
-    const near=(stop:number)=>clamp(1-abs(chapter-stop))
+    const near=(stop:number)=>scenic?0:clamp(1-abs(chapter-stop))
     const book=near(4),flow=near(5),aura=near(6),grove=near(7)
     const pulse=musicTime>=0 && !paused ? .5+.5*sin(musicTime*2) : 0
     offset=Math.round(lift*camera(progress).descent)
@@ -345,7 +351,8 @@ export function createLandscape(canvas:HTMLCanvasElement|OffscreenCanvas,
     parallax+=(cursorX-parallax)*.18
     function refreshTile(i:number){
       stoneColors[i]=mix(terrain[i],season.foliage,(1-season.cover)*.23)
-      forestColors[i]=forest[i]?plant(forest[i],i):0
+      const tree=forest[i]
+      forestColors[i]=tree ? (place===11 ? plant(tree,i) : mix(plant(tree,i),tree,.46)) : 0
       frontColors[i]=foreground[i]?plant(foreground[i],i):0
     }
     if(previousSeason!==season){
@@ -373,7 +380,7 @@ export function createLandscape(canvas:HTMLCanvasElement|OffscreenCanvas,
             const shade=shadow[x]-incidence
             const shaded=shade<=0?stoneColors[i]:mix(stoneColors[i],0x243c66,shade)
             field[i]=incidence>0?mix(shaded,reflectedLight,incidence):shaded
-            if(place===6 && target.terrain[i]===rock && abs(x/cols-.5)<.063+.012*y/rows){
+            if(place===6 && y>rows*(.235+.19*portrait+.009*sin(x*.57)) && target.terrain[i]===rock && abs(x/cols-.5)<.063+.012*y/rows+.056*portrait){
               const foam=clamp((y/rows-.65)*10)
               field[i]=mix(0x568da8,0xe0f5ff,noise(x*.34,y*.055-time*2)*.75+foam*.4)
               symbols[i]=foam>.56?5:12
@@ -443,16 +450,16 @@ export function createLandscape(canvas:HTMLCanvasElement|OffscreenCanvas,
       const spray=mix(0xe8faff,0x395981,light.dark)
       for(let i=0;i<cols*.68;i++){
         const age=(noiseMap[i]+time*.73)%1
-        const x=cols*(.5+(noiseMap[i+513]-.5)*(.13+.13*age))
+        const x=cols*(.5+(noiseMap[i+513]-.5)*(.13+.13*age+.112*portrait))
         const y=shore+liftY+rows*(.012-age*(1-age)*noiseMap[i+906]*.22)
         particle(x,y,mix(spray,0x324b68,age*.86),i%4===0?5:0)
       }
     }
     if(place===8) for(let j=0;j<85;j++){
-      const x=floor(cols*(j%2 ? .74 : .18)+noiseMap[j]*cols*.08)
-      const h=rows*(.03+.12*noiseMap[j+98])
-      for(let k=0;k<h;k++) particle(x+wind*k*.14,shore+liftY-k,mix(0x62682c,0x142335,light.dark),12)
-      particle(x+wind*h*.14,shore+liftY-h,mix(0xf4d082,0x372d4a,light.dark),6)
+      const x=floor(cols*(j%2 ? .79 : .19)+(noiseMap[j]-.5)*cols*.23)
+      const h=rows*(.04+.086*noiseMap[j+98])*(1-portrait*.5)*(1-.65*abs(noiseMap[j]-.5))
+      for(let k=0;k<h;k++) particle(x+(wind*.14+noiseMap[j+14]*.4-.2)*k,shore+liftY-k,mix(0x62682c,0x142335,light.dark),12)
+      particle(x+(wind*.14+noiseMap[j+14]*.4-.2)*h,shore+liftY-h,mix(0xf4d082,0x372d4a,light.dark),6)
     }
     const newYear=today.getMonth()===0 && today.getDate()===1
     const streak=(time+(newYear?2:26))%(newYear?4:31)
