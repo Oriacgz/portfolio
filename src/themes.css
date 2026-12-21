@@ -1,0 +1,105 @@
+/* The month supplies the landscape colors. Weather changes the type and highlight. */
+main[data-month="January"]   { --leaf:#ade7ff; --bud:#defbff; --ink:#0a2338 }
+main[data-month="February"]  { --leaf:#dacfff; --bud:#ffdeef; --ink:#251d39 }
+main[data-month="March"]     { --leaf:#ffbcd7; --bud:#ffebcd; --ink:#381e34 }
+main[data-month="April"]     { --leaf:#bdeca8; --bud:#ffffbd; --ink:#102f2e }
+main[data-month="May"]       { --leaf:#ffda81; --bud:#fff2c1; --ink:#382418 }
+main[data-month="June"]      { --leaf:#93e2db; --bud:#ceffea; --ink:#0b2c35 }
+main[data-month="July"]      { --leaf:#a5cbff; --bud:#c1efff; --ink:#101f3d }
+main[data-month="August"]    { --leaf:#9ae5bf; --bud:#ccfada; --ink:#102e2b }
+main[data-month="September"] { --leaf:#c2e5bf; --bud:#ffe5ad; --ink:#20302b }
+main[data-month="October"]   { --leaf:#ffb47e; --bud:#ffe49c; --ink:#381e1a }
+main[data-month="November"]  { --leaf:#d6c7e6; --bud:#ffe2ce; --ink:#262337 }
+main[data-month="December"]  { --leaf:#bad9ff; --bud:#f3faff; --ink:#0d1e38 }
+main[data-face=snow] { --sky-light:#d4f6ff; --lift:-2px; --speed:230ms }
+main[data-face=blossom] { --sky-light:#ffd4e9; --lift:-3px; --speed:250ms }
+main[data-face=sun] { --sky-light:#ffe599; --lift:-2px; --speed:150ms }
+main[data-face=rain] { --sky-light:#a2dcff; --lift:2px; --speed:170ms }
+main[data-face=autumn] { --sky-light:#ffba7b; --lift:-2px; --speed:220ms }
+main[data-face=fog] { --sky-light:#e7e0ff; --lift:-1px; --speed:350ms }
+main[data-month] {
+ --glow:color-mix(in srgb,var(--leaf) 72%,var(--sky-light));
+ --hover:color-mix(in srgb,var(--bud) 76%,var(--sky-light));
+ --panel:color-mix(in srgb,var(--ink) 92%,transparent);
+ --rim:color-mix(in srgb,var(--glow) 38%,transparent);
+ --bevel:inset 0 2px #fff2,inset 0 -3px #0003,inset 0 0 0 1px var(--rim)
+}
+main #menu-toggle,main :is(nav,footer button,footer a,.season-toggle,.actions a,.story button,.close,.entry-actions button,.cat-zone .feed) {
+ background:var(--panel); color:var(--hover); box-shadow:var(--bevel); border-color:var(--rim)
+}
+main .study,main #season-panel { background:color-mix(in srgb,var(--ink) 92%,var(--leaf)); border-color:var(--rim) }
+main #season-panel { color:var(--glow) }
+main #season-panel :is(select,.time-grid button) { background:var(--ink); border-color:var(--rim) }
+main .radio :is(.now-playing,.transport,#music-level) { background:var(--panel); border-color:var(--rim) }
+main :is(.actions:not(.arrows) a:first-child,.story button[aria-pressed=true],.entry-actions button:first-child,.season-toggle:has(+ :popover-open)),
+main #season-panel button[aria-pressed=true] {
+ background:var(--glow); color:var(--ink); box-shadow:inset 0 2px #fff6,inset 0 -3px #0003
+}
+
+main :is(button:not(.tabby),a,select) {
+ transition:background-color var(--speed),color var(--speed),box-shadow var(--speed),translate var(--speed) steps(2)
+}
+main :is(.actions a,.close) { display:inline-block }
+@media(hover:hover){
+ main :is(.actions a,.close,footer a,button:not(:disabled,.tabby)):hover { translate:0 var(--lift) }
+
+ main #menu-toggle:hover,main[data-month] :is(.actions a,.close,footer a,button:not(:disabled,.tabby)):hover,
+ main[data-month] #season-panel :is(select,button):hover {
+  background:var(--hover); color:var(--ink); text-shadow:none;
+  box-shadow:inset 0 2px #fffc,inset 0 -4px var(--glow),inset 0 0 0 1px var(--glow)
+ }
+}
+main :is(.actions a,footer a,.close,button:not(:disabled,.tabby)):active {
+ translate:0 2px; box-shadow:inset 0 3px #0003
+}
+main :is(button:not(.tabby),a,select):focus-visible {
+ outline:2px solid var(--hover); box-shadow:inset 0 0 0 2px currentColor; text-decoration:underline
+}
+@media(prefers-reduced-motion:reduce){
+ main :is(a,button) { translate:none!important }
+}
+
+@media(max-width:600px){
+ .letters span { text-shadow:.1em 0,-.1em 0,0 .65px,0 -.65px }
+}
+
+/* Keep the navigation centered independently of the scene control. */
+#portfolio-nav {
+ gap:2px; padding:5px; background:color-mix(in srgb,var(--ink) 86%,transparent);
+ backdrop-filter:blur(9px); font:600 13px/1.2 monospace
+}
+#portfolio-nav a {
+ display:flex; align-items:center; justify-content:center; gap:9px; min-height:40px;
+ padding:0 clamp(9px,1vw,17px); clip-path:var(--steps); color:var(--hover);
+ text-shadow:none; text-decoration:none
+}
+.landmark {
+ white-space:pre; text-align:left; color:var(--glow); font:bold 3px/.72 'Courier New',monospace;
+ text-shadow:.15em 0,-.15em 0,0 .1em,0 -.1em; transition:translate var(--speed) steps(2)
+}
+#portfolio-nav a[aria-current] {
+ background:var(--glow); color:var(--ink);
+ box-shadow:inset 0 2px #fff6,inset 0 -3px #0003
+}
+#portfolio-nav a[aria-current] .landmark { color:inherit }
+#portfolio-nav a:focus-visible { outline:none; box-shadow:inset 0 0 0 2px currentColor }
+@media(hover:hover){
+ #portfolio-nav a:not([aria-current]):hover {
+  background:color-mix(in srgb,var(--glow) 19%,var(--ink)); color:white
+ }
+ #portfolio-nav a[aria-current]:hover { background:var(--hover) }
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ #portfolio-nav a:hover .landmark { translate:0 var(--lift) }
+}
+@media(min-width:761px) and (max-width:1100px){
+ #portfolio-nav { font-size:12px }
+ #portfolio-nav a { padding-inline:8px }
+ #portfolio-nav .landmark { display:none }
+ #portfolio-nav a:first-child .landmark { display:inline }
+}
+@media(max-width:760px),(max-height:500px) and (max-width:980px){
+ #portfolio-nav { width:min(232px,82vw); background:var(--ink); font-size:14px; box-sizing:border-box }
+ #portfolio-nav a { justify-content:flex-start; padding-inline:16px; gap:15px; min-height:46px }
+ #portfolio-nav a .landmark { display:inline }
+}
