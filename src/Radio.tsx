@@ -1,3 +1,4 @@
+import { Lettering } from './Lettering'
 import { useEffect, useRef, useState } from 'react'
 import { about } from './content'
 import { audioUrls, tracks } from './tracks'
@@ -17,7 +18,7 @@ function Pixel({rows}:{rows:string[]}){
     <span key={j}>{Array.from(row,(ch,i)=><i key={i}>{ch}</i>)}</span>)}</span>
 }
 
-export function Radio({sky,index,setIndex}:{sky:number,index:number,setIndex:(i:number)=>void}) {
+export function Radio({sky,index,setIndex,onEnter}:{onEnter:()=>void,sky:number,index:number,setIndex:(i:number)=>void}) {
   const entrance=useRef<HTMLDialogElement>(null)
   const player=useRef<HTMLAudioElement>(null)
   const [playing,setPlaying]=useState(false)
@@ -72,6 +73,7 @@ export function Radio({sky,index,setIndex}:{sky:number,index:number,setIndex:(i:
   }
   function enter(music:boolean){
     entrance.current?.close()
+    onEnter()
     if(music) select(index)
   }
   function step(direction:number) {
@@ -84,17 +86,17 @@ export function Radio({sky,index,setIndex}:{sky:number,index:number,setIndex:(i:
   return <>
     <dialog ref={entrance} className="entrance" aria-labelledby="welcome" onCancel={()=>enter(false)}>
       <div className="stars" aria-hidden="true">. + . * . + .</div>
-      <h2 id="welcome">{about.name}</h2>
+      <h2 id="welcome"><Lettering text={about.name}/></h2>
       <p>Somewhere between seasons</p>
       <div className="entry-actions">
-        <button disabled={!audioUrls[index]} onClick={()=>enter(true)}>[ &gt; ] Enter with music</button>
+        <button disabled={!audioUrls[index]} onClick={()=>enter(true)}>Enter with music</button>
         <button onClick={()=>enter(false)}>Enter silently</button>
       </div>
       <small>{track.title} / Instrumental{!audioUrls[index] && ' / Unavailable'}</small>
     </dialog>
     <audio ref={player} preload="none" onPlaying={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>step(1)}/>
     <div className="radio" role="group" aria-label="Music player"
-      style={{color:"rgb("+accent.join(",")+")"}} ref={radio}
+      style={{color:"color-mix(in srgb,var(--glow) 65%,rgb("+accent.join(",")+"))"}} ref={radio}
       onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)) minimize()}}
       onKeyDown={event=>{
         if(event.key==='Escape' && open){

@@ -1,6 +1,6 @@
 # Somewhere in December
 
-Apoorva Puranik's interactive portfolio. Scroll from the sky to a mountain lake, explore projects in a terminal, or choose **Stay Here** to watch the scenery.
+Apoorva Puranik's interactive portfolio. Scroll from the sky to a mountain lake, explore four illustrated case studies, or choose **Stay Here** to watch the scenery.
 
 React and TypeScript handle the interface. A 2D canvas draws the landscape and animals with ASCII characters. Twelve landscapes follow the visitor's local month, and the lighting changes with the time of day.
 
@@ -17,9 +17,9 @@ Open the local URL printed by Vite. Choose **Enter silently** to explore without
 
 ## Explore
 
-- Scroll or select **Descend to the lake**. On phones, open **Menu** for portfolio links.
+- Scroll or select **Next**. On phones, open **Menu** for portfolio links.
 - Choose **Scene** to preview a month, weather and time of day. **Local time** follows your clock. **Reset to automatic** also restores the local month and seasonal weather.
-- Type `help` in a portfolio panel for commands. Try `winter`, `rain`, `sunset`, or `sit`. Press Escape to leave scenic mode.
+- Select skills for real examples. Scroll, swipe horizontally over a project or use the arrows to change projects. Share a case study with its URL, such as `#work/aura`. Escape closes a study or leaves scenic mode.
 - Tap the lake for ripples or a pine to shake its branches. With the canvas focused, use **R** for ripples, **S** for branches, or **Enter** for About.
 - Stroke the cat, tap three times to wake her, or select **Feed**.
 - Enable reduced motion in your system settings to stop continuous animation.
@@ -45,7 +45,7 @@ The build runs TypeScript checks and creates the static site in `dist/`. Preview
 | Change | Files |
 | --- | --- |
 | Profile, projects, skills and contact details | [content.ts](src/content.ts) |
-| Navigation, terminal and responsive layout | [main.tsx](src/main.tsx), [Portfolio.tsx](src/Portfolio.tsx), [style.css](src/style.css) |
+| Navigation, portfolio and responsive layout | [main.tsx](src/main.tsx), [Portfolio.tsx](src/Portfolio.tsx), [style.css](src/style.css), [journey.css](src/journey.css) |
 | Camera and rendering | [journey.ts](src/journey.ts), [Winter.tsx](src/Winter.tsx), [landscape.ts](src/landscape.ts) |
 | Terrain, weather and lighting | [places.ts](src/places.ts), [seasons.ts](src/seasons.ts), [lighting.ts](src/lighting.ts) |
 | Animal artwork | [tabby.ts](src/tabby.ts), [deer.ts](src/deer.ts) |

@@ -280,6 +280,7 @@ export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
   const spectrum=[0xff827b,0xffbd71,0xffeb8c,0x7fe8aa,0x82cbff,0xb999ed]
   let song=controls().tint,previous=song,accent=song,changed=-10
   let setting=controls().hour, fromHour=0, shownHour=0, switched=-2
+  const music=document.querySelector('audio')
   return function draw(time:number,progress:number){
     const {season,hour,tint,paused}=controls()
     const today=new Date()
@@ -299,6 +300,11 @@ export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
     const t=paused?1:clamp((time-changed)/2)
     accent=mix(previous,song,t*t*(3-2*t))
     clock=time
+    // Fade between project light washes without changing the local clock.
+    const chapter=progress*8
+    const near=(stop:number)=>clamp(1-abs(chapter-stop))
+    const book=near(4),flow=near(5),aura=near(6),grove=near(7)
+    const pulse=music && !music.paused && !paused ? .5+.5*sin(music.currentTime*2) : 0
     offset=Math.round(lift*camera(progress).descent)
     const liftY=lift-offset
     const rain=season.rain*(1-season.showers*clamp(.55+.65*sin(time*.28)))
@@ -307,7 +313,8 @@ export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
     const beam=light.visibility*clear
     const skyTint=mix(mix(light.sky,season.sky,.46*(1-light.dark)),accent,.23*(1-light.dark))
     const cloudTint=mix(0x46546b,0x09132c,light.dark)
-    const fogTint=mix(mix(0xd3e3ed,season.sky,.38),0x182a44,light.dark)
+    const haze=mix(mix(0xd3e3ed,season.sky,.38),0x182a44,light.dark)
+    const fogTint=mix(haze,0x8775ac,aura*.6)
     const lakeTint=mix(season.lake,accent,.35)
     const reflectedLight=light.sun?mix(0xfff7da,0xffa85e,warm*2):0xc8e4ff
     const direction=light.direction*clear*(light.sun ? .22 : .09)
@@ -467,11 +474,13 @@ export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
       const world=y+offset,depth=clamp(world/(lift+rows*.16)),blend=depth*depth*(3-2*depth)
       const cloudShade=season.clouds*(.57+.21*sin(world*.04+time*.13))
       const distance=abs(world-lift-shore)/rows
-      const fog=season.fog*clamp(1-distance*2.4)
-      const reflection=.35+.3*sin(world*4+time*2)
+      const fog=(season.fog+.18*near(3)+.22*aura)*clamp(1-distance*2.4)
+      const reflection=.35+.14*pulse+.3*sin(world*4+time*2)
       const shimmer=sin(world*11+time*1.4)*.018
       const horizonGlow=clamp(1-abs(world-lift)/(.31*rows))**2
       const horizonTint=mix(mix(light.horizon,season.sky,.2),accent,.32)
+      const wash=(book+flow+aura+grove)*(.07+.12*clamp(1-distance*1.9))
+      const tone=mix(mix(0xffb65c,0x71c7ff,flow),mix(0x211940,0x88ddb4,grove),clamp(aura+grove))
       for(let x=0;x<cols;x++){
         const id=(world-lift)*cols+x
         const isSky=world<lift||visibleSky[id]===1
@@ -503,6 +512,7 @@ export function createLandscape(canvas:HTMLCanvasElement,controls:()=> {
             }
           }
         }
+        if(wash) color=mix(color,tone,wash)
         if(hover>=0&&abs(x-hover%cols)<4&&abs(world-lift-floor(hover/cols))<3) color=mix(color,0xf0faff,.17)
         if(fog>0) color=mix(color,fogTint,fog*(.72+.16*sin(x*.02+time*.35+world*.05)))
         const mark=y*cols+x

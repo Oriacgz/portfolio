@@ -1,118 +1,114 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type CSSProperties } from 'react'
 import { about, projects, skills } from './content'
+import { stops } from './journey'
+import { Lettering } from './Lettering'
 
-function Resume() {
-  return <a href={about.resume} download>Download resume [v]</a>
+import { drawLogo } from './logos'
+
+const colors=['#ffd49d','#a3e4ff','#d0c0ff','#a5edd1']
+function Relic({index}:{index:number}){
+ const art=useRef<HTMLCanvasElement>(null)
+ useEffect(()=>{drawLogo(art.current!,index)},[index])
+ return <div className="relic" aria-hidden="true"><b>*</b>
+  <canvas ref={art} width={540} height={360}/><b>+</b></div>
+}
+const groups=[...new Set(skills.map(s=>s.group))]
+function Skills(){
+ const [selected,choose]=useState(skills[0])
+ return <>
+  {groups.map(group=><div key={group} className="group">
+   <small>{group}</small>
+   {skills.filter(s=>s.group===group).map(s=><button key={s.name} aria-pressed={s===selected}
+     onFocus={()=>choose(s)} onClick={()=>choose(s)}>{s.name}</button>)}
+  </div>)}
+  <p aria-live="polite" className="example">{selected.example}</p>
+ </>
 }
 
-function Inventory() {
-  const [selected,select]=useState(skills[0])
-  return <>
-    <h2>Skills inventory</h2>
-    {[...new Set(skills.map(skill=>skill.group))].map(group=><div className="inventory" key={group}>
-      <p><b>$</b> {group}</p>
-      {skills.filter(skill=>skill.group===group).map(skill=>
-        <button key={skill.name} aria-pressed={selected===skill} onClick={()=>select(skill)}>
-          <b aria-hidden="true">{skill.icon}</b> {skill.name}
-        </button>)}
-    </div>)}
-    <p aria-live="polite" className="example">{selected.example}</p>
-  </>
+function Contact(){
+ const [result,set]=useState('')
+ async function copy(){
+  try{await navigator.clipboard.writeText(about.email);set('Copied')}
+  catch{set('Select the address to copy it.')}
+ }
+ return <>
+  <p>Have a project in mind? I would love to hear about it.</p>
+  <div className="actions"><a href={'mailto:'+about.email}>{about.email}</a>
+   <button onClick={copy} aria-live="polite">{result||'Copy'}</button></div>
+  <div className="actions">{about.links.map(l=><a key={l.label} href={l.href}>{l.label}</a>)}
+   <a href={about.resume}>Resume</a></div>
+ </>
 }
 
-function Contact() {
-  const [status,setStatus]=useState('')
-  const links=about.links.filter(link=>link.href)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(about.email)
-      setStatus('Copied')
-    } catch {
-      setStatus('Select the address above to copy it manually.')
-    }
-  }
-  return <>
-    <h2>Contact</h2>
-    {about.email && <p><a href={'mailto:'+about.email}>{about.email}</a> <button onClick={copy}>Copy email</button></p>}
-    <p role="status">{status}</p>
-    {links.map(link=><p key={link.label}><a href={link.href} target="_blank" rel="noreferrer">{link.label} [ / ]</a></p>)}
-    {!about.email && !links.length && <p>Contact details pending.</p>}
-    <Resume/>
-  </>
+type Navigate=(e:MouseEvent<HTMLAnchorElement>)=>void
+function Study({project,navigate}:{project:typeof projects[number],navigate:Navigate}){
+ const ref=useRef<HTMLDialogElement>(null)
+ const close=()=>ref.current?.querySelector<HTMLAnchorElement>('.close')?.click()
+ const back='#'+stops[4+projects.indexOf(project)]
+ useEffect(()=>{
+  const el=ref.current!
+  el.showModal()
+  return ()=>el.close()
+ },[])
+ return <dialog className="study" ref={ref} aria-label={project.name}
+   onCancel={e=>{e.preventDefault();close()}}
+   onClick={e=>{if(e.target===ref.current)close()}}>
+  <div>
+   <a className="close" href={back} onClick={navigate} aria-label="Close case study">X</a>
+   <small>Selected work</small><h2><Lettering text={project.name}/></h2>
+   <p>{project.problem} {project.contribution}</p>
+   <ol>{project.steps.map(step=><li key={step}>{step}</li>)}</ol>
+   <h3>Engineering challenge</h3><p>{project.challenge}</p>
+   <h3>Result</h3><p>{project.outcome}</p>
+   <small>{project.tools}</small>
+   <div className="actions">{project.source&&<a href={project.source}>GitHub</a>}
+    <a href={back} onClick={navigate}>Back to landscape</a></div>
+  </div>
+ </dialog>
 }
 
-type Visit = (command:string)=>void
-
-function Prompt({visit}:{visit:Visit}) {
-  const [reply,answer]=useState('')
-  const [note,unfold]=useState(false)
-  return <form className="prompt" onSubmit={event=>{
-    event.preventDefault()
-    const input=event.currentTarget.elements.namedItem('command') as HTMLInputElement
-    const cmd=input.value.trim().toLowerCase()
-    input.value=''
-    unfold(cmd==='note')
-    answer('')
-    if(['about','projects','skills','contact'].includes(cmd)) {
-      location.hash=cmd==='projects'?'work':cmd
-    } else if(['winter','rain','sunset','sit'].includes(cmd)) visit(cmd)
-    else if(cmd==='music') {
-      document.getElementById('radio-play')?.focus({preventScroll:true})
-    } else if(cmd==='help') answer('about / projects / skills / contact / music / winter / rain / sunset / sit / clear. A folded note is tucked under the keys.')
-    else if(cmd && cmd!=='clear' && cmd!=='note') answer('Unknown command. Try help.')
-    requestAnimationFrame(()=>input.scrollIntoView({block:'nearest'}))
-  }}>
-    <div role="status">{note?<p className="letter">I left my footprints by the lake. By morning the snow will have kept my secret.</p>:reply}</div>
-    <label><b>$</b> <input name="command" aria-label="Terminal command" placeholder="Type help" autoComplete="off" spellCheck={false} maxLength={32}/></label>
-    <button type="submit">Run</button>
-  </form>
-}
-
-export function Portfolio({page,close,visit}:{page:string,close:()=>void,visit:Visit}) {
-  const [step,setStep]=useState(0)
-  const project=projects.find(item=>page==='work/'+item.slug)
-  return <>
-    <div className="bar"><span>~/{page}.txt</span><button aria-label="Close panel" onClick={close}>[x]</button></div>
-    <div className="screen">
-      {page==='about' && <>
-        <p><b>$</b> whoami</p>
-        <h2>{about.name || about.role}{about.name && <small> / {about.role}</small>}</h2>
-        {about.intro.map(line=><p key={line} className="out">{line}</p>)}
-        <details><summary>Journal</summary>
-          {about.journal.filter(entry=>entry.text).map(entry=><p key={entry.title}><b>{entry.title}</b> {entry.text}</p>)}
-        </details>
-        <Resume/>
-      </>}
-      {page==='skills' && <Inventory/>}
-      {page==='contact' && <Contact/>}
-      {page==='work' && <>
-        <h2>Selected work</h2>
-        {projects.map(item=><a className="project" key={item.slug} href={'#work/'+item.slug}>
-          <b>{item.icon}</b> {item.name} &gt;<small>{item.summary}</small>
-        </a>)}
-      </>}
-      {project && <>
-        <a href="#work">&lt; All work</a>
-        <h2>{project.name}</h2>
-        <p>{project.summary}</p>
-        <div className="diagram">
-          <small>Example workflow</small>
-          <p aria-live="polite">[{'#'.repeat(step+1)}{'.'.repeat(project.steps.length-step-1)}] {project.steps[step]}</p>
-          <button onClick={()=>setStep((step+1)%project.steps.length)}>
-            {step===project.steps.length-1?'Restart':'Next step >'}
-          </button>
-        </div>
-        <p><b>Problem</b> {project.problem}</p>
-        <p><b>Contribution</b> {project.contribution}</p>
-        <p><b>Challenge</b> {project.challenge}</p>
-        <p><b>Outcome</b> {project.outcome}</p>
-        <p>{project.tools}</p>
-
-        {project.source && <a href={project.source} target="_blank" rel="noreferrer">GitHub</a>}
-      </>}
-      <div className="links">{['about','skills','work','contact'].filter(id=>id!==page).map(id=>
-        <a key={id} href={'#'+id}>{id}/</a>)}</div>
-      <Prompt visit={visit}/>
-    </div>
-  </>
+export function Portfolio({page,progress,navigate}:{page:string,progress:number,navigate:Navigate}){
+ const detail=projects.find(p=>page==='work/'+p.slug)
+ const touch=useRef([0,0])
+ const sections=[
+  <><small>{about.role}</small><h1><Lettering text={about.name}/></h1>
+   <p>{about.intro[0]}</p><div className="actions">
+   <a href="#work" onClick={navigate}>Selected work</a><a href={about.resume}>Resume</a></div></>,
+  <><small>01 / About</small><h2><Lettering text="Hello"/></h2>
+   <p>I am Apoorva, an Information Technology student in Thane. I work across the stack, from Rust services to the ASCII landscape you see here.</p>
+   <p>{about.intro[1]}</p><div className="actions"><a href="#experience" onClick={navigate}>My experience</a></div></>,
+  <><small>02 / Experience</small><h2><Lettering text="Milestones"/></h2>
+   <ol>{about.journal.map(j=><li key={j.title}><strong>{j.title}</strong><br/>{j.text}</li>)}</ol></>,
+  <><small>03 / Skills</small><h2><Lettering text="Toolkit"/></h2><Skills/></>,
+  ...projects.map((p,i)=><>
+   <Relic index={i}/>
+   <small>04 / Selected work &nbsp; {i+1} of {projects.length}</small>
+   <h2><Lettering text={p.name}/></h2>
+   <p>{p.summary}</p><div className="tools">{p.tools}</div>
+   <div className="actions"><a href={'#work/'+p.slug} onClick={navigate}>Case study</a>
+   {p.source&&<a href={p.source}>GitHub</a>}</div>
+   <div className="actions arrows">
+    <a href={'#'+stops[4+(i+projects.length-1)%projects.length]} aria-label="Previous project" onClick={navigate}>&lt;</a>
+    <a href={'#'+stops[4+(i+1)%projects.length]} aria-label="Next project" onClick={navigate}>&gt;</a>
+   </div>
+  </>),
+  <><small>05 / Contact</small><h2><Lettering text="Say hello"/></h2><Contact/></>
+ ]
+ return <div className="chapters">
+  {stops.map((id,i)=>{
+   const distance=Math.min(1,Math.abs(progress*(stops.length-1)-i))
+   return <section key={id} id={id} className={id.split('-')[0]+' chapter'}
+    style={{'--project':colors[i-4],'--distance':distance} as CSSProperties}
+    onTouchStart={e=>{touch.current=[e.touches[0].clientX,e.touches[0].clientY]}}
+    onTouchEnd={e=>{
+     if(!id.startsWith('work'))return
+     const dx=e.changedTouches[0].clientX-touch.current[0]
+     if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(e.changedTouches[0].clientY-touch.current[1]))
+      e.currentTarget.querySelectorAll<HTMLAnchorElement>('.arrows a')[dx<0?1:0].click()
+    }}>
+    <div className="story">{sections[i]}</div>
+   </section>
+  })}
+  {detail&&<Study project={detail} navigate={navigate}/>}
+ </div>
 }

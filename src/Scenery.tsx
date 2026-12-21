@@ -1,20 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 
-type Settings = {
-  position: number
-  month: number
-  sunset?: boolean
-}
-
-export function useScenery(active:boolean, progress:number) {
-  const [settings,set]=useState<Settings>({position:-1,month:-1})
+export function useScenery(active:boolean) {
   const [hidden,hide]=useState(false)
   const toggle=useRef<HTMLButtonElement>(null)
-  const anchor=settings.position<0 ? progress : settings.position
+
 
   useEffect(()=>{
     if(!active) {
-      set({position:-1,month:-1})
       hide(false)
       return
     }
@@ -38,5 +30,5 @@ export function useScenery(active:boolean, progress:number) {
     }
   },[active])
 
-  return {toggle,preview:set,hidden,settings,view:active ? anchor : progress}
+  return {toggle,hidden}
 }

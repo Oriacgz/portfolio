@@ -1,3 +1,4 @@
+import { Face, faceFor } from './Lettering'
 import { tracks, openingTrack } from './tracks'
 import { useScenery } from './Scenery'
 import { months, useCalendar, weatherOptions } from './seasons'
@@ -9,6 +10,8 @@ import { Component, type ReactNode, type MouseEvent, lazy, Suspense, useEffect, 
 import { createRoot } from 'react-dom/client'
 import { stops } from './journey'
 import './style.css'
+import './journey.css'
+import './themes.css'
 
 const Winter = lazy(() => import('./Winter'))
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -16,7 +19,16 @@ const times=[
   {label:'Dawn',hour:6},{label:'Morning',hour:9},{label:'Afternoon',hour:14},
   {label:'Sunset',hour:18},{label:'Dusk',hour:19.5},{label:'Night',hour:23}
 ]
-const links = ['home','about','skills','work','contact']
+const links = ['home','about','experience','skills','work','contact']
+
+const landmarks:Record<string,string[]>={
+  home:['  #      ',' # #  #  ','#   ## # ','   #  # #','  #    # ',' #      #','#########'],
+  about:['   ###   ','  #####  ','  #####  ','   ###   ','         ',' ####### ','#########'],
+  experience:['    #    ',' ########',' ####### ','    #    ','#######  ',' ######  ','    #    '],
+  skills:['    #    ','   ###   ','   ###   ','#########','   ###   ','   ###   ','    #    '],
+  work:[' ####    ','#    ####','#########','#       #','#       #','#       #','#########'],
+  contact:['#########','##     ##','# #   # #','#  # #  #','#   #   #','#       #','#########']
+}
 
 class Boundary extends Component<{children:ReactNode}> {
   state = {failed:false}
@@ -27,6 +39,7 @@ class Boundary extends Component<{children:ReactNode}> {
 }
 
 function App() {
+  const [entered,setEntered]=useState(false)
   const [menu,setMenu]=useState(false)
   useEffect(()=>{
     if(!menu) return
@@ -50,39 +63,37 @@ function App() {
       window.removeEventListener('scroll',dismiss)
     }
   },[menu])
-  const [page,setPage]=useState('about')
+  const [page,setPage]=useState('home')
   const [track,setTrack]=useState(openingTrack)
   const [scenic,setScenic]=useState(false)
   function show(hash:string,instant:boolean){
     setMenu(false)
     const route=hash.slice(1)
-    const id=links.includes(route)||projects.some(p=>'work/'+p.slug===route)?route:'home'
-    setPage(id==='home'?'about':id)
+    const project=projects.find(p=>'work/'+p.slug===route)
+    const id=project?project.slug===projects[0].slug?'work':'work-'+project.slug:stops.includes(route)?route:'home'
+    setPage(project?route:id)
     setScenic(false)
-    if(id==='home'||scrollY<innerHeight*1.82)
-      document.getElementById(id==='home'?'home':'about')?.scrollIntoView({behavior:instant?'instant':'auto'})
+    document.getElementById(id)?.scrollIntoView({behavior:instant||project?'instant':'auto'})
   }
   const [paused,setPaused] = useState(motion.matches)
   const [progress,setProgress] = useState(0)
-  const scenery=useScenery(scenic,progress)
+  const scenery=useScenery(scenic)
   const [month,setMonth]=useState(-1)
   const [hour,setHour]=useState(-1)
   const [weather,setWeather]=useState(0)
-  const preview=scenic && scenery.settings.month>=0
-  const calendar=useCalendar(paused,preview?scenery.settings.month:month,preview?0:weather)
+  const calendar=useCalendar(paused,month,weather)
   useEffect(()=>{
     document.title=about.name+' | '+about.role
-    let height=innerHeight
-    let fraction=scrollY/Math.max(1,document.documentElement.scrollHeight-height)
+    const chapters=stops.map(id=>document.getElementById(id)!)
     function update() {
-      const range=Math.max(1,document.documentElement.scrollHeight-innerHeight)
-      if(height!==innerHeight){
-        height=innerHeight
-        window.scrollTo({top:fraction*range,behavior:'instant'})
-      }
-      fraction=Math.min(1,Math.max(0,scrollY/range))
-      setProgress(fraction)
+      const y=scrollY+innerHeight/2
+      const centers=chapters.map(el=>el.offsetTop+el.offsetHeight/2)
+      const next=centers.findIndex(c=>c>y)
+      const position=next<0?centers.length-1:next===0?0:next-1+(y-centers[next-1])/(centers[next]-centers[next-1])
+      setProgress(position/(centers.length-1))
     }
+    const observer=new ResizeObserver(update)
+    chapters.forEach(el=>observer.observe(el))
     function preference() { setPaused(motion.matches) }
     function restore(){show(location.hash,true)}
     function escape(e:KeyboardEvent){if(e.key==='Escape') setScenic(false)}
@@ -96,6 +107,7 @@ function App() {
     window.addEventListener('resize',update)
     update()
     return ()=>{
+      observer.disconnect()
       window.removeEventListener('popstate',restore)
       window.removeEventListener("keydown",escape)
       window.removeEventListener("hashchange",restore)
@@ -113,28 +125,35 @@ function App() {
     if(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
     const hash = event.currentTarget.hash
-    if(location.hash !== hash) history.pushState(null,'',hash)
+    if(hash.startsWith('#work/')){
+      const origin=event.currentTarget.closest('section')?.id
+      if(origin && location.hash!=='#'+origin) history.replaceState(null,'','#'+origin)
+    }
+    if(page.startsWith('work/')) history.replaceState(null,'',hash)
+    else if(location.hash !== hash) history.pushState(null,'',hash)
     show(hash,false)
   }
-  const arrived=progress>.7 && !scenic
-  const active=arrived?page.split('/')[0]:'home'
-  return <main className={[paused?'still':'',scenic?'immersive':'',scenic&&scenery.hidden?'idle':''].join(' ')}>
+  const index=Math.round(progress*(stops.length-1))
+  const active=stops[index].split('-')[0]
+  const next=stops[(index+1)%stops.length]
+  return <Face.Provider value={faceFor(calendar.scene)}><main data-month={calendar.name} data-face={faceFor(calendar.scene)} className={[paused?'still':'',scenic?'immersive':'',scenic&&scenery.hidden?'idle':''].join(' ')}>
     <div className="view">
       <Boundary><Suspense fallback={<aside role="status">Loading landscape...</aside>}>
-        <Winter tint={tracks[track].tint} hour={scenic && scenery.settings.sunset ? 18 : hour} season={calendar.scene}
+        <Winter tint={tracks[track].tint} hour={hour} season={calendar.scene}
           openAbout={()=>{
             if(scenic) return
             if(location.hash!=='#about') history.pushState(null,'','#about')
             show('#about',false)
-          }} paused={paused} progress={scenery.view}/>
+          }} paused={paused} progress={progress}/>
       </Suspense></Boundary>
     </div>
     <header>
       <button id="menu-toggle" aria-expanded={menu} aria-controls="portfolio-nav" onClick={()=>setMenu(!menu)}>
-        {menu?'[x] Close':'[=] Menu'}
+        {menu?'Close':'Menu'}
       </button>
       <nav id="portfolio-nav" aria-label="Portfolio">
       {links.map(id=><a onClick={navigate} key={id} href={'#'+id} aria-current={active===id?'location':undefined}>
+        <span className="landmark" aria-hidden="true">{landmarks[id].join('\n')}</span>
         {id==='home'?about.name:id[0].toUpperCase()+id.slice(1)}
       </a>)}
     </nav></header>
@@ -142,10 +161,9 @@ function App() {
       <button className="season-toggle" popoverTarget="season-panel" aria-label="Scene settings: month, weather and time of day">
         Scene{month!==-1||weather!==0||hour!==-1?' *':' +'}
       </button>
-      <div id="season-panel" popover="auto" role="group" aria-label="Scene settings"
-        style={{color:'rgb('+[16,8,0].map(shift=>Math.round(128+((calendar.scene.sky>>shift)&255)*.5)).join(',')+')'}}>
+      <div id="season-panel" popover="auto" role="group" aria-label="Scene settings">
         <div className="season-row">
-          <span>~/scene</span>
+          <span>Landscape</span>
           <button popoverTarget="season-panel" popoverTargetAction="hide" aria-label="Close scene settings">[x]</button>
         </div>
         <div className="scene-location">
@@ -166,7 +184,7 @@ function App() {
         <fieldset>
           <legend>Time of day</legend>
           <button className="local-time" aria-pressed={hour===-1} onClick={()=>setHour(-1)}>
-            {hour===-1?'[x]':'[ ]'} Local time
+            Local time
           </button>
           <div className="time-grid">
             {times.map(t=><button key={t.hour} aria-pressed={hour===t.hour}
@@ -176,24 +194,14 @@ function App() {
         <button className="scene-reset" onClick={()=>{setMonth(-1);setWeather(0);setHour(-1)}}>Reset to automatic</button>
       </div>
     </>}
-    {stops.map(stop=><section key={stop.id} id={stop.id} tabIndex={-1}
-      style={{top:stop.at*260+'vh'}} aria-label={stop.title}/>)}
-    <h1 style={{opacity:scenic?0:Math.max(0,1-progress*5)}} aria-hidden={scenic||progress>.2}>
-      {about.name}<small>{about.role}</small>
-    </h1>
-    <article key={page} className={'terminal'+(arrived?' shown':'')} inert={!arrived} aria-label={page}>
-      <Portfolio page={page} visit={command=>{
-        scenery.preview({month:command==='winter'?11:command==='rain'?6:-1,
-          position:command==='sunset' ? .34 : -1,sunset:command==='sunset'})
-        setScenic(true)
-      }} close={()=>setScenic(true)}/>
-    </article>
-    <Radio sky={calendar.scene.sky} index={track} setIndex={setTrack}/>
+    <Portfolio page={entered?page:''} progress={progress} navigate={navigate}/>
+    <div className="trail" aria-hidden="true" style={{width:progress*100+'%'}}/>
+    <Radio onEnter={()=>setEntered(true)} sky={calendar.scene.sky} index={track} setIndex={setTrack}/>
     <footer>
       <button ref={scenery.toggle} aria-pressed={scenic} onClick={()=>setScenic(!scenic)}>{scenic?'Return to portfolio':'Stay Here'}</button>
-      <a onClick={navigate} href={arrived?'#home':'#about'}>{arrived?'^ Back to the sky':'v Descend to the lake'}</a>
+      <a onClick={navigate} href={'#'+next}>{next==='home'?'^ Sky':'v Next'}</a>
     </footer>
-  </main>
+  </main></Face.Provider>
 }
 
 createRoot(document.getElementById('root')!).render(<App/>)
