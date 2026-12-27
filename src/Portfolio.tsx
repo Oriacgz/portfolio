@@ -7,6 +7,8 @@ import { Toolkit, Sprite } from './Toolkit'
 type Navigate=(event:MouseEvent<HTMLAnchorElement>)=>void
 type Props={page:string,navigate:Navigate,closeStudy:()=>void}
 
+const newTab={target:'_blank',rel:'noopener noreferrer'}
+
 declare const __SHOTS__:string[]
 function Art({project}:{project:Project}){
  const canvas=useRef<HTMLCanvasElement>(null)
@@ -54,18 +56,34 @@ function Heading({title,number}:{title:string,number:string}){
 }
 
 function Home({navigate}:{navigate:Navigate}){
- return <section className="chapter home" id="home" tabIndex={-1}>
+ return <>
+ <style>{`
+  .home-intro { max-width:68ch; text-wrap:pretty; line-height:1.42 }
+  .intro-below { display:none }
+  @media(max-width:760px){
+   .chapter.home { padding-block:72px 92px }
+   .home-intro { font-size:16px }
+  }
+  @media(max-height:650px), (max-width:360px) and (max-height:760px){
+   .hero .home-intro { display:none }
+   .intro-below { display:block; width:min(68ch,92vw); margin:auto; box-sizing:border-box; font:17px/1.55 system-ui,sans-serif; color:var(--hover) }
+  }
+ `}</style>
+ <section className="chapter home" id="home" tabIndex={-1}>
   <div className="hero" data-reveal>
    <h1><Lettering text={about.name}/></h1>
-   <p className="pitch">I turn slow, messy processes into software that works.</p>
+   <p className="pitch">{about.headline}</p>
+   <p className="home-intro">{about.introduction}</p>
    <p className="byline">{about.role} <span aria-hidden="true"> / </span> Rust, Python, JavaScript <span aria-hidden="true"> / </span> Class of 2027</p>
    <div className="signs">
     <div className="sign panel" data-reveal><Sprite name="people"/><div><strong>150+</strong>users served</div></div>
     <div className="sign panel" data-reveal><Sprite name="trophy"/><div><strong>SIH 2025</strong>National Finalist</div></div>
    </div>
-   <div className="actions"><a href="#projects" onClick={navigate}>See what I've built</a><a href={about.resume}>Resume</a></div>
+   <div className="actions"><a href="#projects" onClick={navigate}>See what I've built</a><a href={about.resume} {...newTab}>Resume</a></div>
   </div>
  </section>
+ <p className="intro-below panel" data-reveal>{about.introduction}</p>
+ </>
 }
 
 function Quest({project:p,index,navigate}:{project:Project,index:number,navigate:Navigate}){
@@ -84,7 +102,7 @@ function Quest({project:p,index,navigate}:{project:Project,index:number,navigate
    <h3 id={p.slug+'-title'}>{p.name}</h3>
    <p className="hook">{p.headline}</p>
    {featured&&<p>{p.problem}</p>}
-   <p>{p.built}</p>
+   <p>{p.summary}</p>
    {featured&&<strong className="proof">{p.result}</strong>}
    <ul className="tags" aria-label="Technology">{p.tags.map(tag=><li key={tag}>{tag}</li>)}</ul>
   </div>
@@ -96,7 +114,7 @@ function Quest({project:p,index,navigate}:{project:Project,index:number,navigate
   </ol>}
   <div className="actions">
    <a href={'#projects/'+p.slug} onClick={navigate} aria-label={p.name+' case study'}>Case study</a>
-   <a href={p.source} aria-label={p.name+' on GitHub'}>GitHub</a>
+   <a href={p.source} {...newTab} aria-label={p.name+' on GitHub'}>GitHub</a>
   </div>
  </article>
 }
@@ -121,14 +139,14 @@ function Study({project,close}:{project:Project,close:()=>void}){
    <small>Case study</small><h2 id="study-name"><Lettering text={project.name}/></h2>
    {[['Problem',project.problem],['What I built',project.built],['Hardest challenge',project.challenge],['Result',project.result]].map(([title,text])=>
     <div key={title}><h3>{title}</h3><p>{text}</p></div>)}
-   <div className="actions"><a href={project.source}>GitHub</a><button onClick={close}>Back to portfolio</button></div>
+   <div className="actions"><a href={project.source} {...newTab}>GitHub</a><button onClick={close}>Back to portfolio</button></div>
   </div>
  </dialog>
 }
 
 function Experience(){
  return <section className="chapter" id="experience" tabIndex={-1}>
-  <Heading number="02" title="Where I made things faster."/>
+  <Heading number="02" title="Where I've worked."/>
   <div className="path" data-reveal>
    <span className="marker" aria-hidden="true">*</span>
    <article className="panel signpost">
@@ -167,17 +185,30 @@ function Contact(){
   <Heading number="05" title="Contact"/>
   <div className="mailbox panel" data-reveal>
    <div className="letter"><Sprite name="mail"/></div>
-   <h3>Have a hard problem? I'd like to work on it.</h3>
-   <div className="address"><a href={'mailto:'+about.email}>{about.email}</a>
+   <h3>I'm open to internships and graduate roles. Say hello.</h3>
+   <div className="address"><a href={'mailto:'+about.email} {...newTab}>{about.email}</a>
     <button onClick={copy}>Copy</button></div>
    <div role="status">{result}</div>
-   <div className="actions">{about.links.map(l=><a key={l.label} href={l.href}>{l.label}</a>)}
-    <a href={about.resume}>Resume</a></div>
+   <div className="actions">{about.links.map(l=><a key={l.label} href={l.href} {...newTab}>{l.label}</a>)}
+    <a href={about.resume} {...newTab}>Resume</a></div>
   </div>
  </section>
 }
 
 export function Portfolio({page,navigate,closeStudy}:Props){
+ // Leave case studies to the in-page dialog router, including Toolkit links.
+ useEffect(()=>{
+  const root=document.querySelector('main')
+  function openSection(event:globalThis.MouseEvent){
+   const link=event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#"]:not([href^="#projects/"])')
+   if(!link || event.defaultPrevented || event.button!==0 || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
+   link.target=newTab.target
+   link.rel=newTab.rel
+   event.stopPropagation()
+  }
+  root?.addEventListener('click',openSection,true)
+  return ()=>root?.removeEventListener('click',openSection,true)
+ },[])
  const detail=projects.find(p=>page==='projects/'+p.slug)
  return <div className="chapters">
   <Home navigate={navigate}/>
